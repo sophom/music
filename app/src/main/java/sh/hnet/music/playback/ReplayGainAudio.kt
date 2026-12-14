@@ -35,8 +35,8 @@ import java.nio.ByteOrder
  * included), may be positive, and hi-res sources keep their resolution (float output; Media3's own
  * audio processors would only run on a 16-bit path).
  */
-class ReplayGainRenderersFactory(context: Context, private val sink: ReplayGainSink) : DefaultRenderersFactory(context) {
-    override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink = sink
+class ReplayGainRenderersFactory(context: Context, private val gainSink: ReplayGainSink, private val output: AudioSink) : DefaultRenderersFactory(context) {
+    override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink = output
 
     override fun buildAudioRenderers(
         context: Context,
@@ -51,9 +51,9 @@ class ReplayGainRenderersFactory(context: Context, private val sink: ReplayGainS
         // First: ALAC and FLAC go to Music's own decoders even on phones with their own (owner's decisions 27.11.2026,
         // GH #8, and 12.12.2026, GH #2 – one decoder tested bit for bit everywhere); the track selector takes the
         // renderer with the best support, and of equals (the phone's decoder handles it too) the first
-        out.add(AlacRenderer(eventHandler, eventListener, sink))
-        out.add(FlacRenderer(eventHandler, eventListener, sink))
-        out.add(ReplayGainRenderer(context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, sink))
+        out.add(AlacRenderer(eventHandler, eventListener, gainSink, output))
+        out.add(FlacRenderer(eventHandler, eventListener, gainSink, output))
+        out.add(ReplayGainRenderer(context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, gainSink, output))
     }
 
     companion object {
@@ -69,6 +69,17 @@ class ReplayGainRenderersFactory(context: Context, private val sink: ReplayGainS
 }
 
 /**
+ * The player's sink with direct USB DAC output wired in: everything goes through [delegate] (the
+ * library's RoutingAudioSink, which sends each stream's samples to the DAC or on to the fallback),
+ * while the track-start call still reaches the gain sink as it does without the DAC — without this,
+ * the gain's track switching (ReplayGainSink.setOutputStreamOffsetUs) would be lost on the fallback,
+ * where RoutingAudioSink passes the call on nowhere.
+ */
+internal class UsbRoutingSink(delegate: AudioSink, private val gainSink: ReplayGainSink) : ForwardingAudioSink(delegate) {
+    override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) = gainSink.setOutputStreamOffsetUs(outputStreamOffsetUs)
+}
+
+/**
  * Media3's renderer over the phone's decoders, telling the sink which track each stream is
  * (ReplayGainSink.noteStream) as the decoder starts reading it.
  */
@@ -80,7 +91,8 @@ private class ReplayGainRenderer(
     handler: Handler,
     listener: AudioRendererEventListener,
     private val gainSink: ReplayGainSink,
-) : MediaCodecAudioRenderer(context, codecAdapterFactory, selector, fallback, handler, listener, gainSink) {
+    output: AudioSink,
+) : MediaCodecAudioRenderer(context, codecAdapterFactory, selector, fallback, handler, listener, output) {
     // FLAC is never the phone's: a file Music's decoder refuses (no or a damaged STREAMINFO) would go back to Samsung's
     // decoder and its noise (GH #2); with no renderer taking it the player skips it and says so (PlaybackProblems)
     override fun supportsFormat(mediaCodecSelector: MediaCodecSelector, format: Format): Int =
@@ -106,8 +118,9 @@ private class ReplayGainRenderer(
 internal abstract class OwnDecoderRenderer<T : Decoder<DecoderInputBuffer, out SimpleDecoderOutputBuffer, out DecoderException>>(
     handler: Handler?,
     listener: AudioRendererEventListener?,
+    output: AudioSink,
     private val gainSink: ReplayGainSink,
-) : DecoderAudioRenderer<T>(handler, listener, gainSink) {
+) : DecoderAudioRenderer<T>(handler, listener, output) {
     override fun onStreamChanged(formats: Array<out Format>, startPositionUs: Long, offsetUs: Long, mediaPeriodId: MediaSource.MediaPeriodId) {
         // Before super: the first stream's output starts inside it
         gainSink.noteStream(this, offsetUs, trackGain(timeline, mediaPeriodId))

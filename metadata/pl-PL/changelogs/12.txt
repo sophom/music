@@ -1,0 +1,4 @@
+v0.3.6.3
+
+Zmiany:
+- Utwory 16-bitowe odtwarzają się teraz bit-perfect na DACach USB oferujących wyłącznie formaty 24-bitowe, zamiast wpadać do miksera systemowego z resamplingiem

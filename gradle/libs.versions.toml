@@ -15,6 +15,12 @@ junit = "4.13.2"
 navigation3 = "1.2.2"
 datastore = "1.3.0"
 serialization = "1.13.0"
+# Local fork of upstream v0.3.0 (UAC1 volume-range gate fix), published to mavenLocal
+libusbdac = "0.3.0-sopho.4"
+# Its AAR needs core library desugaring (the library itself uses 2.1.3)
+desugar = "2.1.3"
+# libusbdac logs through it (host plants the tree)
+timber = "5.0.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -31,6 +37,9 @@ compose-material3 = { group = "androidx.compose.material3", name = "material3", 
 
 media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
 media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
+libusbdac = { group = "com.github.ostrichbat2k", name = "libusbdac", version.ref = "libusbdac" }
+desugar = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugar" }
+timber = { group = "com.jakewharton.timber", name = "timber", version.ref = "timber" }
 
 room-runtime = { group = "androidx.room3", name = "room3-runtime", version.ref = "room" }
 room-compiler = { group = "androidx.room3", name = "room3-compiler", version.ref = "room" }

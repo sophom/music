@@ -14,6 +14,7 @@ import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.decoder.SimpleDecoder
 import androidx.media3.decoder.SimpleDecoderOutputBuffer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
+import androidx.media3.exoplayer.audio.AudioSink
 
 /**
  * ALAC through Music's own decoder ([AlacDecoder]) as a Media3 renderer, into the same ReplayGainSink as the phone's
@@ -24,7 +25,8 @@ internal class AlacRenderer(
     handler: Handler?,
     listener: AudioRendererEventListener?,
     gainSink: ReplayGainSink,
-) : OwnDecoderRenderer<AlacMediaDecoder>(handler, listener, gainSink) {
+    output: AudioSink,
+) : OwnDecoderRenderer<AlacMediaDecoder>(handler, listener, output, gainSink) {
     override fun getName() = "AlacRenderer"
 
     override fun supportsFormatInternal(format: Format): Int {

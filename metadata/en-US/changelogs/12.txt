@@ -1,0 +1,4 @@
+v0.3.6.3
+
+Changes:
+- 16-bit tracks now play bit-perfect on USB DACs that only offer 24-bit formats, instead of falling back to the system mixer and its resampling

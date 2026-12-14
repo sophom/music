@@ -244,6 +244,17 @@ class BitPerfectController(context: Context) {
         return pending != null
     }
 
+    /**
+     * A stream is streaming bit-perfect straight to the USB DAC (libusbdac's direct path, beside
+     * the mixer): what this device does now, whatever [prepare] last decided for the mixer path --
+     * which USB-direct tracks never reach, so without this the last mixer decision goes stale.
+     * Not a refusal, so [refused] clears.
+     */
+    fun noteDirect(bitDepth: Int?, sampleRateHz: Int) {
+        refused = null
+        _stream.value = Stream(true, bitDepth ?: 0, sampleRateHz)
+    }
+
     private fun choose(sampleRate: Int, sourceBits: Int, channels: Int): Choice? {
         val device = usbDevice() ?: return null
         if (!chosen(device)) return null

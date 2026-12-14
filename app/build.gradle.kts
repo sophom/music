@@ -36,6 +36,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
+        // libusbdac's AAR requires it (its own AAR metadata says so)
+        isCoreLibraryDesugaringEnabled = true
     }
     buildFeatures {
         buildConfig = true
@@ -87,6 +89,10 @@ dependencies {
 
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
+    // Direct USB DAC output: bypasses Android's own audio framework for a USB DAC marked bit-perfect
+    implementation(libs.libusbdac)
+    implementation(libs.timber)
+    coreLibraryDesugaring(libs.desugar)
 
     implementation(libs.room.runtime)
     implementation(libs.sqlite.framework)

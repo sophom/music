@@ -1,0 +1,4 @@
+v0.3.6.5
+
+Zmiany:
+- Wersja diagnostyczna: tymczasowy probe głośności USB DAC do kalibracji sterowania głośnością Cobalt; brak zmian dla użytkownika

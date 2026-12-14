@@ -1,0 +1,5 @@
+v0.3.6.4
+
+Zmiany:
+- Naprawiono clipping przy 44.1 kHz na DACach USB: mylący feedback urządzenia był akceptowany, przepełniając bufor DAC — tracone były próbki
+- Strona wyjścia nie pokazuje już zastarełego komunikatu o nieobsługiwanej częstotliwości dla utworów odtwarzanych bezpośrednio bit-perfect przez DAC USB

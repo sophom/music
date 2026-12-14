@@ -1,0 +1,4 @@
+v0.3.6.5
+
+Changes:
+- Diagnostic build: a temporary USB DAC volume probe for calibrating the Cobalt's volume control; no user-facing changes

@@ -1,0 +1,4 @@
+v0.3.6.6
+
+Changes:
+- USB DAC volume now follows the system volume slider on bit-perfect (Direct) tracks: the slider's level is written to the DAC's hardware volume control instead of being ignored, so loudness is no longer stuck at maximum

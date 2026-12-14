@@ -23,6 +23,10 @@
         </intent>
     </queries>
 
+    <!-- Direct USB DAC output (libusbdac): claims the USB audio interface of a DAC the user marked
+         bit-perfect. Most phones have no USB host at all, so the feature isn't required. -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+
     <application
         android:name=".MusicApplication"
         android:allowBackup="false"

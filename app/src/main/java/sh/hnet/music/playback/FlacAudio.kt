@@ -14,6 +14,7 @@ import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.decoder.SimpleDecoder
 import androidx.media3.decoder.SimpleDecoderOutputBuffer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
+import androidx.media3.exoplayer.audio.AudioSink
 
 /**
  * FLAC through Music's own decoder ([FlacDecoder]) as a Media3 renderer, into the same ReplayGainSink as the others:
@@ -24,7 +25,8 @@ internal class FlacRenderer(
     handler: Handler?,
     listener: AudioRendererEventListener?,
     gainSink: ReplayGainSink,
-) : OwnDecoderRenderer<FlacMediaDecoder>(handler, listener, gainSink) {
+    output: AudioSink,
+) : OwnDecoderRenderer<FlacMediaDecoder>(handler, listener, output, gainSink) {
     override fun getName() = "FlacRenderer"
 
     override fun supportsFormatInternal(format: Format): Int {

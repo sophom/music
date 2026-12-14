@@ -1,0 +1,5 @@
+v0.3.6.4
+
+Changes:
+- Fixed clipping on USB DACs at 44.1 kHz: the device's feedback was accepted even when it asked for a rate far above the negotiated one, overfeeding the DAC until it dropped samples
+- The output page no longer keeps a stale "rate not supported in bit-perfect mode" message for tracks the USB DAC actually plays bit-perfect directly

@@ -1,0 +1,4 @@
+v0.3.6.6
+
+Zmiany:
+- Głośność USB DAC podąża teraz za suwakiem głośności systemowym na ścieżce bit-perfect (Direct): poziom suwaka jest zapisywany do sprzętowego sterowania głośnością DAC zamiast być ignorowany, więc głośność nie jest już zablokowana na maksimum

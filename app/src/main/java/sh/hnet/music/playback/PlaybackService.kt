@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.ostrichbat2k.usbdac.UsbAudioManager
+import org.ostrichbat2k.usbdac.streaming.RoutingAudioSink
 import sh.hnet.music.DSD_PCM_RATES
 import sh.hnet.music.MainActivity
 import sh.hnet.music.MusicApplication
@@ -72,7 +74,11 @@ class PlaybackService : MediaSessionService() {
             .build()
         val bitPerfect = (application as MusicApplication).bitPerfect
         val gainSink = ReplayGainRenderersFactory.sink(this, bitPerfect)
-        val player = ExoPlayer.Builder(this, ReplayGainRenderersFactory(this, gainSink))
+        // Direct USB DAC output (libusbdac): each stream goes to the DAC or on to the fallback as it can;
+        // the track-start call still reaches the gain sink (UsbRoutingSink)
+        val usb = (application as MusicApplication).usb
+        val routing = UsbRoutingSink(RoutingAudioSink(usb, gainSink), gainSink)
+        val player = ExoPlayer.Builder(this, ReplayGainRenderersFactory(this, gainSink, routing))
             // DSD (DSF, DSDIFF) is converted to PCM by our own extractor, asked before Media3's
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(
@@ -81,7 +87,9 @@ class PlaybackService : MediaSessionService() {
                         object : DsdPlayback {
                             override fun pcmRate() = dsdPcmRate
                             override fun pcmGainDb() = if (dsdBoost) 6f else 0f
-                            override fun asDop(dsdRate: Int, channels: Int) = bitPerfect.wantsDop(dsdRate, channels)
+                            // The DAC takes PCM only: while it plays, DSD stays converted (no DoP out)
+                            override fun asDop(dsdRate: Int, channels: Int) =
+                                usb.capabilities.value == null && bitPerfect.wantsDop(dsdRate, channels)
                         },
                     ),
                 ),
@@ -176,6 +184,16 @@ class PlaybackService : MediaSessionService() {
         // shown) at once
         bitPerfect.start()
         bitPerfect.onOutputChanged = { reopenOutput(player) }
+        // The DAC takes or gives back its interface mid-play: whatever plays is reopened so it goes out the new way at once
+        scope.launch { usb.capabilities.collect { reopenOutput(player) } }
+        // The DAC's own per-track verdict: a stream it takes goes out bit-perfect beside the mixer,
+        // so the output page describes that -- USB-direct tracks never reach prepare(), and without
+        // this the mixer's last decision (a refusal) would go stale on them
+        scope.launch {
+            usb.playbackRoute.collect { route ->
+                if (route is UsbAudioManager.PlaybackRoute.Direct) bitPerfect.noteDirect(route.bitDepth, route.sampleRateHz)
+            }
+        }
         val outputs = (application as MusicApplication).outputs
         scope.launch {
             outputs.devices.collect { state ->
