@@ -1,0 +1,5 @@
+v0.3.6.9
+
+Zmiany:
+- Naprawiono awari przy aktywacji wyjścia USB DAC na urządzeniach bez oznaczania pamięci Arm:
+  debugowa wersja dołączonej biblioteki zawierała instrukcje, których te procesory nie wykonają

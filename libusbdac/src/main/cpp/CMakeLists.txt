@@ -19,7 +19,10 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 # https://developer.android.com/ndk/guides/arm-mte. AArch64-only flag, and only meaningful for a
 # Debug build (AGP sets CMAKE_BUILD_TYPE to match the Android build variant automatically) -- a
 # release build, or any other ABI, is left untouched.
-if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND ANDROID_ABI STREQUAL "arm64-v8a")
+# Opt-in, off by default: the tagged instructions (stg/st2g/irg) trap with SIGILL on CPUs without
+# MTE (e.g. the SM-T720's Snapdragon 660), so a default-on debug build cannot run on them.
+option(USBNATIVE_MTE "Compile with Arm MTE instrumentation; only on MTE-capable devices" OFF)
+if(USBNATIVE_MTE AND CMAKE_BUILD_TYPE STREQUAL "Debug" AND ANDROID_ABI STREQUAL "arm64-v8a")
     target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE
             -fsanitize=memtag -fno-omit-frame-pointer -march=armv8-a+memtag)
     target_link_options(${CMAKE_PROJECT_NAME} PRIVATE

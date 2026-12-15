@@ -1,0 +1,5 @@
+v0.3.6.9
+
+Changes:
+- Fixed a crash when activating the USB DAC output on devices without Arm memory tagging: the
+  bundled library's debug build carried instructions those processors cannot execute
