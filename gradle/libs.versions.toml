@@ -16,7 +16,7 @@ navigation3 = "1.2.2"
 datastore = "1.3.0"
 serialization = "1.13.0"
 # Local fork of upstream v0.3.0 (UAC1 volume-range gate fix), published to mavenLocal
-libusbdac = "0.3.0-sopho.4"
+libusbdac = "0.3.0-sopho.5"
 # Its AAR needs core library desugaring (the library itself uses 2.1.3)
 desugar = "2.1.3"
 # libusbdac logs through it (host plants the tree)

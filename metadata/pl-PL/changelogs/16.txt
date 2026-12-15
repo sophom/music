@@ -1,0 +1,4 @@
+v0.3.6.7
+
+Zmiany:
+- Naprawiono zniekształcony, klipujący dźwięk ścieżek 16-bit odtwarzanych bit-perfect (Direct) na DAC-u przyjmującym tylko szersze formaty (np. tylko 24-bit): poszerzanie teraz wyrównuje próbkę do lewej, więc wartości ujemne zachowują znak zamiast trafiać do DAC-a jako duże wartości dodatnie

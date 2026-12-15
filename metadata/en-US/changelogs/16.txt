@@ -1,0 +1,4 @@
+v0.3.6.7
+
+Changes:
+- Fixed the distorted, clipping sound of 16-bit tracks played bit-perfect (Direct) on a DAC that accepts only wider formats (e.g. 24-bit-only): widening now left-aligns each sample, so negative values keep their sign instead of reaching the DAC as big positive values
