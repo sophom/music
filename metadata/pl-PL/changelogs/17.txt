@@ -1,0 +1,4 @@
+v0.3.6.8
+
+Zmiany:
+- Bez zmian funkcjonalnych: biblioteka wyjścia USB DAC jest teraz wbudowana w samą aplikację zamiast być osobnym pobieranym komponentem

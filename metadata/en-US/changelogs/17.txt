@@ -1,0 +1,4 @@
+v0.3.6.8
+
+Changes:
+- No functional changes: the USB DAC output library is now built as part of the app itself instead of being a separate downloaded component

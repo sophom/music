@@ -15,9 +15,7 @@ junit = "4.13.2"
 navigation3 = "1.2.2"
 datastore = "1.3.0"
 serialization = "1.13.0"
-# Local fork of upstream v0.3.0 (UAC1 volume-range gate fix), published to mavenLocal
-libusbdac = "0.3.0-sopho.5"
-# Its AAR needs core library desugaring (the library itself uses 2.1.3)
+# The vendored libusbdac module needs core library desugaring (it itself uses 2.1.3)
 desugar = "2.1.3"
 # libusbdac logs through it (host plants the tree)
 timber = "5.0.1"
@@ -37,7 +35,6 @@ compose-material3 = { group = "androidx.compose.material3", name = "material3", 
 
 media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
 media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
-libusbdac = { group = "com.github.ostrichbat2k", name = "libusbdac", version.ref = "libusbdac" }
 desugar = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugar" }
 timber = { group = "com.jakewharton.timber", name = "timber", version.ref = "timber" }
 
@@ -55,6 +52,7 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

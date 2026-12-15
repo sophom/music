@@ -90,7 +90,7 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     // Direct USB DAC output: bypasses Android's own audio framework for a USB DAC marked bit-perfect
-    implementation(libs.libusbdac)
+    implementation(project(":libusbdac"))
     implementation(libs.timber)
     coreLibraryDesugaring(libs.desugar)
 
