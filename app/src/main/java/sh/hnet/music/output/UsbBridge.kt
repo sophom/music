@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.ostrichbat2k.usbdac.UsbDacPreferences
 import org.ostrichbat2k.usbdac.UsbDacPreferences.Listener
+import sh.hnet.music.Preferences
 import sh.hnet.music.playback.OutputKind
 import sh.hnet.music.playback.OutputSnapshot
 
@@ -18,15 +19,27 @@ import sh.hnet.music.playback.OutputSnapshot
 class UsbBridge(
     private val devices: StateFlow<DevicesState>,
     private val system: StateFlow<OutputSnapshot>,
-    scope: CoroutineScope,
+    private val preferences: Preferences,
+    private val scope: CoroutineScope,
 ) : UsbDacPreferences {
     private val listeners = CopyOnWriteArraySet<Listener>()
 
     @Volatile private var on = false
 
+    // Backing for volumeDb: loaded from the persisted setting at startup and written back on every
+    // change, so the chosen level survives an app restart. volumeDbExplicitlySet guards a slow load
+    // from landing after a change and clobbering the newer value with the stale one.
+    @Volatile private var persistedVolumeDb: Int? = null
+
+    @Volatile private var volumeDbExplicitlySet = false
+
     init {
         scope.launch { devices.collect { changed() } }
         scope.launch { system.collect { changed() } }
+        scope.launch {
+            val loaded = preferences.getUsbVolumeDb()
+            if (!volumeDbExplicitlySet) persistedVolumeDb = loaded
+        }
     }
 
     private fun changed() {
@@ -44,7 +57,13 @@ class UsbBridge(
 
     override val enabled: Boolean get() = on
     override val bitPerfectMode: Boolean get() = on
-    override var volumeDb: Int? = null
+    override var volumeDb: Int?
+        get() = persistedVolumeDb
+        set(value) {
+            volumeDbExplicitlySet = true
+            persistedVolumeDb = value
+            scope.launch { preferences.setUsbVolumeDb(value) }
+        }
     override val abxTestMode: Boolean get() = false
     override val volumeStepPercent: Int get() = UsbDacPreferences.MAX_VOLUME_STEP_PERCENT
     override val maxVolumePercent: Int get() = UsbDacPreferences.DEFAULT_MAX_VOLUME_PERCENT

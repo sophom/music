@@ -49,7 +49,7 @@ class MusicApplication : Application() {
     /** Direct USB DAC output (libusbdac): its switches follow the remembered bit-perfect ones; the manager
      * claims the DAC once playback asks for it, never at startup. Built when playback first needs it. */
     val usb: UsbAudioManager by lazy {
-        UsbAudioManagerImpl(this, UsbBridge(outputs.devices, outputs.system, appScope + Dispatchers.Main)).also { it.start() }
+        UsbAudioManagerImpl(this, UsbBridge(outputs.devices, outputs.system, preferences, appScope + Dispatchers.Main)).also { it.start() }
     }
     val playlists: PlaylistRepository by lazy { PlaylistRepository(database.playlistDao(), database.trackDao(), library, scanner, appScope) { getString(R.string.label_starred_playlist) } }
 

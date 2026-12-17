@@ -246,4 +246,18 @@ class Preferences(private val context: Context) {
     val countPlays: Flow<Boolean> = context.settings.data.map { prefs -> prefs[countPlaysKey] ?: true }
 
     suspend fun setCountPlays(on: Boolean) = context.settings.edit { it[countPlaysKey] = on }
+
+    private val usbVolumeDbKey = intPreferencesKey("usb_volume_db")
+
+    /**
+     * The last USB DAC hardware volume (dB*256) the user set, or null if never set. Read/written by
+     * [sh.hnet.music.output.UsbBridge] (libusbdac's `UsbDacPreferences.volumeDb`) so the chosen level
+     * survives an app restart instead of resetting to a default. Deliberately not part of
+     * [backupSettings]: it's per-device hardware state, not a portable setting.
+     */
+    suspend fun getUsbVolumeDb(): Int? = context.settings.data.first()[usbVolumeDbKey]
+
+    suspend fun setUsbVolumeDb(db: Int?) = context.settings.edit { prefs ->
+        if (db == null) prefs.remove(usbVolumeDbKey) else prefs[usbVolumeDbKey] = db
+    }
 }

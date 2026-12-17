@@ -330,4 +330,52 @@ class UsbVolumeControllerImplTest {
 
         assertEquals(-4352, controller.abxSyncTargetDb())
     }
+
+    @Test
+    fun `seedVolumeDbIfUnset seeds from the system index when volumeDb is null, clamped to the wire range`() {
+        // The Cobalt case: GET_RANGE stalls, so there is no reported range and the wire range clamps.
+        controlStateFlow.value = controlState(volumeRange = null)
+        // Relaxed mockk fills Int? with 0, not null -- stub null explicitly to mean "never set".
+        every { usbSettings.volumeDb } returns null
+        every { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC) } returns 15
+        every { audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) } returns 9
+
+        controller.seedVolumeDbIfUnset()
+
+        // 9/15 = 60% -> -17 dB -> -4352; volumeDb was null, so this seeds it.
+        verify { usbSettings.volumeDb = -4352 }
+    }
+
+    @Test
+    fun `seedVolumeDbIfUnset clamps to the device's reported range when there is one`() {
+        controlStateFlow.value = controlState(volumeRange = -1000 to 0)
+        every { usbSettings.volumeDb } returns null
+        every { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC) } returns 15
+        every { audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) } returns 9
+
+        controller.seedVolumeDbIfUnset()
+
+        verify { usbSettings.volumeDb = -1000 }
+    }
+
+    @Test
+    fun `seedVolumeDbIfUnset is a no-op when volumeDb is already set`() {
+        every { usbSettings.volumeDb } returns -6000
+        every { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC) } returns 15
+        every { audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) } returns 9
+
+        controller.seedVolumeDbIfUnset()
+
+        verify(exactly = 0) { usbSettings.volumeDb = any() }
+    }
+
+    @Test
+    fun `seedVolumeDbIfUnset is a no-op for a degenerate stream volume range`() {
+        every { usbSettings.volumeDb } returns null
+        every { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC) } returns 0
+
+        controller.seedVolumeDbIfUnset()
+
+        verify(exactly = 0) { usbSettings.volumeDb = any() }
+    }
 }

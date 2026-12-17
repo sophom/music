@@ -66,4 +66,12 @@ internal interface UsbVolumeController {
      * Null if there's nothing to sync.
      */
     fun abxSyncTargetDb(): Int?
+
+    /**
+     * Seeds the host app's persisted `volumeDb` from the system's current `STREAM_MUSIC` level the
+     * first time a DAC is activated with no volume ever explicitly set, so a fresh session starts
+     * at the level the system slider shows instead of a fixed default -- see the implementation's
+     * doc comment. No-op once a volume has been set.
+     */
+    fun seedVolumeDbIfUnset()
 }

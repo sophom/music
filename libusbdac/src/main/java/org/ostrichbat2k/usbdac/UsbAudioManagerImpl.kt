@@ -1035,6 +1035,10 @@ class UsbAudioManagerImpl(
             closeSession(result.session)
             return
         }
+        // Seed the persisted volume from the system's current level before any restore can read it,
+        // so a session that never had a volume explicitly set doesn't start at a fixed default
+        // (max/unity on a device that reports no volume range) -- see UsbVolumeController.
+        volumeController.seedVolumeDbIfUnset()
         controlWriter.refreshControlState(result.session, result.format, device.productName ?: device.deviceName)
         diagnosticLogger.log("DAC session ready: ${result.format} at ${result.rateHz} Hz")
         logIfImplicitFeedback(result.format)

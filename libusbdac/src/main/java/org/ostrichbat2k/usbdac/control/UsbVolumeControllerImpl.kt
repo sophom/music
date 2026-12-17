@@ -265,4 +265,31 @@ internal class UsbVolumeControllerImpl(
         val percent = 100f * (currentIndex - minIndex) / (maxIndex - minIndex)
         return (curveDbAtPercent(percent) * 256f).roundToIntSafe(range.first, range.second)
     }
+
+    /**
+     * Seeds [UsbDacPreferences.volumeDb] from the system's current STREAM_MUSIC index the first
+     * time a DAC is activated with no volume ever explicitly set (volumeDb null), so the first
+     * restore/relock starts at the level the system slider shows instead of a fixed default.
+     *
+     * Why this exists: on a device that reports no volume range of its own (GET_RANGE stalls, e.g.
+     * the DragonFly Cobalt), [UsbAudioOutput.restoreVolumeAfterRelock]'s null-range fallback --
+     * [UsbAudioController.defaultVolumeTarget]'s 0, i.e. unity gain -- is the *loudest* setting.
+     * Without this seed, a fresh session (or one whose volumeDb was lost to an app restart, which
+     * the in-memory-only host implementations make easy) would jump every track boundary straight
+     * to max until the user happened to touch a volume key. This runs at activation, before the
+     * first restore can read volumeDb.
+     *
+     * Same [mediaVolumeCurve] mapping as [onStreamMusicChanged]'s fallback branch -- including the
+     * [wireRange] clamp for devices with no readable range, which is exactly why [abxSyncTargetDb]
+     * (which bails on a null range) can't be reused here. No-op if volumeDb is already set, or if
+     * the system has no real STREAM_MUSIC range to map from.
+     */
+    override fun seedVolumeDbIfUnset() {
+        if (usbSettings.volumeDb != null) return
+        val (minIndex, maxIndex) = streamMusicIndexRange()
+        if (maxIndex == minIndex) return
+        val percent = 100f * (audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) - minIndex) / (maxIndex - minIndex)
+        val range = currentVolumeRange() ?: wireRange
+        usbSettings.volumeDb = (curveDbAtPercent(percent) * 256f).roundToIntSafe(range.first, range.second)
+    }
 }
