@@ -16,7 +16,7 @@ class UsbBridgeTest {
     private val devices = MutableStateFlow(DevicesState())
     private val system = MutableStateFlow(OutputSnapshot())
     // Unconfined: the bridge's collectors run as the flows change, on this thread
-    private val bridge = UsbBridge(devices, system, CoroutineScope(Dispatchers.Unconfined))
+    private val bridge = UsbBridge(devices, system, scope = CoroutineScope(Dispatchers.Unconfined))
 
     private val cobalt = AudioOutput(OutputKind.USB, "DragonFly Cobalt")
     private val changes = mutableListOf<String>()

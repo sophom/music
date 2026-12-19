@@ -19,7 +19,8 @@ import sh.hnet.music.playback.OutputSnapshot
 class UsbBridge(
     private val devices: StateFlow<DevicesState>,
     private val system: StateFlow<OutputSnapshot>,
-    private val preferences: Preferences,
+    // Null in tests: volume persistence is skipped, the enabled/bit-perfect logic still runs
+    private val preferences: Preferences? = null,
     private val scope: CoroutineScope,
 ) : UsbDacPreferences {
     private val listeners = CopyOnWriteArraySet<Listener>()
@@ -37,7 +38,7 @@ class UsbBridge(
         scope.launch { devices.collect { changed() } }
         scope.launch { system.collect { changed() } }
         scope.launch {
-            val loaded = preferences.getUsbVolumeDb()
+            val loaded = preferences?.getUsbVolumeDb()
             if (!volumeDbExplicitlySet) persistedVolumeDb = loaded
         }
     }
@@ -62,7 +63,7 @@ class UsbBridge(
         set(value) {
             volumeDbExplicitlySet = true
             persistedVolumeDb = value
-            scope.launch { preferences.setUsbVolumeDb(value) }
+            preferences?.let { scope.launch { it.setUsbVolumeDb(value) } }
         }
     override val abxTestMode: Boolean get() = false
     override val volumeStepPercent: Int get() = UsbDacPreferences.MAX_VOLUME_STEP_PERCENT

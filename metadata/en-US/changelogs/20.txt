@@ -1,0 +1,8 @@
+v0.3.7.10
+
+New:
+- Bit-perfect output through a directly connected USB DAC (libusbdac), bypassing the system mixer; the USB DAC volume follows the volume slider and is remembered across restarts
+
+Fixes:
+- 16-bit tracks through a USB DAC play at the right speed and level again
+- The USB DAC no longer jumps to maximum volume at track boundaries
