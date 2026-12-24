@@ -237,11 +237,18 @@ class BitPerfectController(context: Context) {
      * out bit-perfect; true when it does, and nothing may change its samples.
      */
     fun prepare(sampleRate: Int, sourceBits: Int, channels: Int): Boolean {
-        pending = choose(sampleRate, sourceBits, channels)
-        refused = if (pending == null && wanted()) Stream(false, sourceBits, sampleRate, BitPerfect.refusal(sourceBits, channels)) else null
+        val (choice, offered) = decide(sampleRate, sourceBits, channels)
+        pending = choice
+        // A FORMAT refusal needs formats actually advertised but none matching: with none advertised
+        // (the DAC's interface is claimed, or HAL lists no bit-perfect mixer for it) the device may
+        // still take the stream once HAL owns it again, so don't latch "isn't supported". DEPTH and
+        // CHANNELS refusals are Music's own limits and hold regardless.
+        val refusal = BitPerfect.refusal(sourceBits, channels)
+        refused = if (choice == null && (refusal != Refusal.FORMAT || offered.isNotEmpty()))
+            Stream(false, sourceBits, sampleRate, refusal) else null
         // Already through the mixer, where one output serves stream after stream: the reason follows the stream
-        if (pending == null && _stream.value?.bitPerfect == false) _stream.value = refused
-        return pending != null
+        if (choice == null && _stream.value?.bitPerfect == false) _stream.value = refused
+        return choice != null
     }
 
     /**
@@ -255,14 +262,17 @@ class BitPerfectController(context: Context) {
         _stream.value = Stream(true, bitDepth ?: 0, sampleRateHz)
     }
 
-    private fun choose(sampleRate: Int, sourceBits: Int, channels: Int): Choice? {
-        val device = usbDevice() ?: return null
-        if (!chosen(device)) return null
+    private fun choose(sampleRate: Int, sourceBits: Int, channels: Int): Choice? = decide(sampleRate, sourceBits, channels).first
+
+    /** The choice for a stream, and the bit-perfect formats the device advertised while deciding. */
+    private fun decide(sampleRate: Int, sourceBits: Int, channels: Int): Pair<Choice?, List<OutputFormat>> {
+        val device = usbDevice() ?: return null to emptyList()
+        if (!chosen(device)) return null to emptyList()
         val offered = audio.getSupportedMixerAttributes(device).filter { it.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT }
         val formats = offered.map { OutputDevices.format(it.format) }
-        val chosen = BitPerfect.choose(formats, sampleRate, sourceBits, channels) ?: return null
-        val attributes = offered.firstOrNull { OutputDevices.format(it.format) == chosen } ?: return null
-        return Choice(device, attributes, chosen.bits, channels)
+        val chosen = BitPerfect.choose(formats, sampleRate, sourceBits, channels) ?: return null to formats
+        val attributes = offered.firstOrNull { OutputDevices.format(it.format) == chosen } ?: return null to formats
+        return Choice(device, attributes, chosen.bits, channels) to formats
     }
 
     /**

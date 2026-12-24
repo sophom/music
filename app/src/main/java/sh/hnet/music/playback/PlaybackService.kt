@@ -184,8 +184,15 @@ class PlaybackService : MediaSessionService() {
         // shown) at once
         bitPerfect.start()
         bitPerfect.onOutputChanged = { reopenOutput(player) }
-        // The DAC takes or gives back its interface mid-play: whatever plays is reopened so it goes out the new way at once
-        scope.launch { usb.capabilities.collect { reopenOutput(player) } }
+        // The DAC session becomes usable only when controlState first appears (published after the
+        // session goes Active, cleared on deactivation) -- capabilities are published before the
+        // interface is even claimed, so reopening on those just churned the player mid-activation.
+        // Reopening here lets a track configured before readiness pick up the direct sink.
+        scope.launch {
+            usb.controlState.map { it != null }.distinctUntilChanged().collect { ready ->
+                if (ready) reopenOutput(player)
+            }
+        }
         // The DAC's own per-track verdict: a stream it takes goes out bit-perfect beside the mixer,
         // so the output page describes that -- USB-direct tracks never reach prepare(), and without
         // this the mixer's last decision (a refusal) would go stale on them
@@ -489,8 +496,13 @@ class PlaybackService : MediaSessionService() {
     /** Stops and prepares again where it was: the renderer configures its output anew. Nothing to do while idle. */
     private fun reopenOutput(player: Player) {
         if (player.playbackState == Player.STATE_IDLE || player.mediaItemCount == 0) return
+        val wasPlaying = player.playWhenReady && player.playbackState != Player.STATE_ENDED
+        val index = player.currentMediaItemIndex
+        val position = player.currentPosition.coerceAtLeast(0)
         player.stop()
         player.prepare()
+        if (index != C.INDEX_UNSET) player.seekTo(index, position)
+        if (wasPlaying) player.play()
     }
 
     override fun onDestroy() {

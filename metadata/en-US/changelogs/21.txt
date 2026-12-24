@@ -1,0 +1,6 @@
+v0.3.7.11
+
+Fixes:
+- A track pressed before the USB DAC finished activating now switches to bit-perfect output as soon as the DAC is ready, instead of staying on the system mixer until the next track
+- Re-enabling bit-perfect no longer stops playback
+- A 16-bit / 44.1 kHz track no longer claims "isn't supported in bit-perfect mode" while the DAC is being claimed
