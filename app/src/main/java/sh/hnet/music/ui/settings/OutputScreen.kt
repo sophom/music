@@ -318,6 +318,17 @@ fun DeviceScreen(
                         }
                     }
                 }
+                // A raw-data (DSD) alt-setting the descriptors declare, shown so its presence
+                // is visible even though playback via it isn't supported yet
+                if (capabilities?.topology?.nonPcmFormats?.any { it.isRawData } == true) {
+                    row { shapes ->
+                        SegmentedListItem(
+                            onClick = {}, shapes = shapes, colors = settingsRowColors(),
+                            supportingContent = { Text(stringResource(R.string.msg_dsd_alt_not_supported)) }) {
+                            Text(stringResource(R.string.title_dsd))
+                        }
+                    }
+                }
             }
             SettingsNote(stringResource(if (groups.isEmpty()) R.string.msg_no_bit_perfect else R.string.msg_other_formats_mixer))
         }

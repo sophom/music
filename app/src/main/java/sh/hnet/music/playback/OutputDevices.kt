@@ -4,6 +4,8 @@ import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import org.ostrichbat2k.usbdac.protocol.UsbDeviceCapabilities
+import org.ostrichbat2k.usbdac.streaming.IsoPacing
+import org.ostrichbat2k.usbdac.streaming.IsoPacketBudget
 
 /** One way a device's mixer can be set up, as the system reports it. [bits] 0: an encoding we don't name. */
 data class OutputFormat(val sampleRate: Int, val bits: Int, val float: Boolean, val channels: Int)
@@ -47,9 +49,22 @@ object OutputDevices {
     fun supportedRates(snapshot: OutputSnapshot, key: String?): Set<Int>? =
         key?.let { snapshot.bitPerfectFormats[it] }?.map { it.sampleRate }?.toSet()?.takeIf { it.isNotEmpty() }
 
-    /** The rates to pick a DSD conversion from: the descriptors when a direct session is up, else the system's. */
-    fun dsdSupportedRates(capabilities: UsbDeviceCapabilities?, snapshot: OutputSnapshot, key: String?): Set<Int>? =
-        supportedRates(capabilities) ?: supportedRates(snapshot, key)
+    /**
+     * The rates to pick a DSD conversion from: the descriptors when a direct session is up, else
+     * the system's. Descriptor rates are further filtered by packet budget -- a clock may declare
+     * 88.2 kHz while no streaming endpoint can carry it at the device's pacing, and converting
+     * there stalls the stream instead of playing.
+     */
+    fun dsdSupportedRates(capabilities: UsbDeviceCapabilities?, snapshot: OutputSnapshot, key: String?): Set<Int>? {
+        val caps = capabilities ?: return supportedRates(snapshot, key)
+        val rates = supportedRates(caps) ?: return supportedRates(snapshot, key)
+        val channels = caps.topology.channelCount.takeIf { it > 0 } ?: 2
+        return caps.topology.formats.flatMap { format ->
+            val packetsPerSecond =
+                IsoPacing.forSpeedOrInferred(0, format.maxPacketSize, 8, format.bInterval).packetsPerSecond
+            rates.filter { IsoPacketBudget.rejectionReason(format, it, channels, packetsPerSecond) == null }
+        }.toSet()
+    }
 
     /** [format] as we compare and show it. */
     fun format(format: AudioFormat): OutputFormat {

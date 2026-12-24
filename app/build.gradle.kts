@@ -18,8 +18,8 @@ android {
         applicationId = "sh.hnet.music"
         minSdk = 34
         targetSdk = 37
-        versionCode = 23
-        versionName = "v0.3.8.1"
+        versionCode = 24
+        versionName = "v0.3.8.2"
     }
 
     buildTypes {

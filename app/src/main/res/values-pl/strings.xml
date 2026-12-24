@@ -532,6 +532,7 @@
     <!-- DSD -->
     <string name="label_tech_dsd">%1$s %2$s MHz</string>
     <string name="title_dsd">DSD</string>
+    <string name="msg_dsd_alt_not_supported">Deklarowany przez urządzenie, jeszcze nieobsługiwany</string>
     <string name="label_dsd_pcm_rate">Częstotliwość PCM</string>
     <string name="msg_dsd_pcm_rate">Pliki DSD są odtwarzane po konwersji na PCM. Wyższa częstotliwość zachowuje więcej pasma powyżej 20 kHz, ale bardziej obciąża telefon. Zmiana obowiązuje od następnego utworu.</string>
     <string name="label_khz">%s kHz</string>

@@ -66,9 +66,8 @@ class UsbAudioOutputProvider(
     private val realBitsPerSample: (androidx.media3.common.Format) -> Int? = { null },
     /**
      * The device's negotiated USB_SPEED_* value ([UsbNative.getUsbSpeed]), used to check each
-     * candidate format's packets against its `wMaxPacketSize` (#130). Null or a value not in
-     * [KNOWN_USB_SPEEDS] skips that check, since packets per second -- and so packet size --
-     * can't be known without it.
+     * candidate format's packets against its `wMaxPacketSize` (#130). Null or unknown (0) is
+     * inferred from the format's `wMaxPacketSize` -- see [IsoPacing.forSpeedOrInferred].
      */
     private val usbSpeed: Int? = null,
 ) : AudioOutputProvider {
@@ -91,9 +90,6 @@ class UsbAudioOutputProvider(
         // Same bound for narrowConfigs -- same reasoning, same field comment.
         const val NARROW_CONFIGS_CAPACITY = 8
 
-        // low, full, high, super, super+ (linux/usb/ch9.h). Unknown (0), wireless (4) and the
-        // -1 error value are left out: IsoPacing can't say how often packets go out for them.
-        val KNOWN_USB_SPEEDS = setOf(1, 2, 3, 5, 6)
     }
 
     // Bridges getOutputConfig()'s knowledge of a specific track's real Format (and therefore
@@ -243,9 +239,13 @@ class UsbAudioOutputProvider(
      * stream, so it's skipped here instead, with the reason logged.
      */
     private fun fitsPacketBudget(format: UacStreamFormat, sampleRate: Int): Boolean {
-        val speed = usbSpeed?.takeIf { it in KNOWN_USB_SPEEDS } ?: return true
+        // An unknown speed no longer skips the check: forSpeedOrInferred derives microframe
+        // pacing from wMaxPacketSize, which is always known. Skipping here accepted rates
+        // whose packets overflowed the endpoint and stalled the stream.
         val packetsPerSecond =
-            IsoPacing.forSpeed(speed, UsbAudioTuning.BASE_PACKETS_PER_URB, format.bInterval).packetsPerSecond
+            IsoPacing.forSpeedOrInferred(
+                usbSpeed ?: 0, format.maxPacketSize, UsbAudioTuning.BASE_PACKETS_PER_URB, format.bInterval)
+                .packetsPerSecond
         val reason = IsoPacketBudget.rejectionReason(format, sampleRate, channels, packetsPerSecond)
         reason?.let { L.w("UsbAudioOutputProvider: skipping format, $it") }
         return reason == null

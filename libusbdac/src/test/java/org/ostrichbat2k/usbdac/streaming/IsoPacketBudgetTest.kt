@@ -88,4 +88,25 @@ class IsoPacketBudgetTest {
         assertNull(IsoPacketBudget.rejectionReason(format(192), 48000, 2, 1000))
         assertNotNull(IsoPacketBudget.rejectionReason(format(192, syncType = SyncType.ASYNC), 48000, 2, 1000))
     }
+
+    @Test
+    fun `unknown speed with a packet too large for full-speed infers microframe pacing`() {
+        // XMOS HIFI DSD: getUsbSpeed reports unknown (0) but wMaxPacketSize=392 > 64, so
+        // packets go out every 125us and 88.2 kHz 24-bit fits -- at 1000 packets/sec it doesn't.
+        val pacing = IsoPacing.forSpeedOrInferred(0, 392, 8)
+        assertEquals(8000, pacing.packetsPerSecond)
+        assertNull(IsoPacketBudget.rejectionReason(format(392, subslotSize = 3), 88200, 2, pacing.packetsPerSecond))
+        assertNotNull(IsoPacketBudget.rejectionReason(format(392, subslotSize = 3), 88200, 2, 1000))
+    }
+
+    @Test
+    fun `unknown speed with a small packet keeps full-speed pacing`() {
+        assertEquals(1000, IsoPacing.forSpeedOrInferred(0, 64, 8).packetsPerSecond)
+    }
+
+    @Test
+    fun `a known speed wins over the packet-size inference`() {
+        assertEquals(1000, IsoPacing.forSpeedOrInferred(2, 392, 8).packetsPerSecond)
+        assertEquals(8000, IsoPacing.forSpeedOrInferred(3, 64, 8).packetsPerSecond)
+    }
 }

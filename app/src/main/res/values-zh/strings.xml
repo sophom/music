@@ -457,6 +457,7 @@
     <!-- DSD -->
     <string name="label_tech_dsd">%1$s %2$s MHz</string>
     <string name="title_dsd">DSD</string>
+    <string name="msg_dsd_alt_not_supported">设备声明支持，但尚未支持</string>
     <string name="label_dsd_pcm_rate">PCM 采样率</string>
     <string name="msg_dsd_pcm_rate">DSD 文件在播放时会转换为 PCM。较高的采样率可保留更多 20 kHz 以上的高频细节，但会增加手机处理器负载。此设置自下一首曲目起生效。</string>
     <string name="label_khz">%s kHz</string>

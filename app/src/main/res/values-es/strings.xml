@@ -507,6 +507,7 @@
     <!-- DSD -->
     <string name="label_tech_dsd">%1$s %2$s MHz</string>
     <string name="title_dsd">DSD</string>
+    <string name="msg_dsd_alt_not_supported">Declarado por el dispositivo, aún no compatible</string>
     <string name="label_dsd_pcm_rate">Frecuencia de muestreo PCM</string>
     <string name="msg_dsd_pcm_rate">Los archivos DSD se convierten a PCM para reproducirlos. La frecuencia más alta conserva más del rango por encima de 20 kHz y exige más trabajo al teléfono. Se aplica a partir de la siguiente canción.</string>
     <string name="label_khz">%s kHz</string>

@@ -457,6 +457,7 @@
     <!-- DSD -->
     <string name="label_tech_dsd">%1$s %2$s MHz</string>
     <string name="title_dsd">DSD</string>
+    <string name="msg_dsd_alt_not_supported">デバイスが宣言していますが、まだサポートされていません</string>
     <string name="label_dsd_pcm_rate">PCM サンプルレート</string>
     <string name="msg_dsd_pcm_rate">DSD ファイルは PCM に変換して再生されます。高いレートほど 20 kHz 以上の帯域を多く残せますが、スマートフォンの負荷が増えます。次の曲から適用されます。</string>
     <string name="label_khz">%s kHz</string>

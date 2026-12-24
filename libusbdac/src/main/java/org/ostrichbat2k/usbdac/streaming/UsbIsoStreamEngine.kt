@@ -220,7 +220,8 @@ internal class UsbIsoStreamEngine(
                 6 -> "super+"
                 else -> "unknown"
             }
-        val pacing = IsoPacing.forSpeed(usbSpeed, urbQueue.basePacketsPerUrb, format.bInterval)
+        val pacing =
+            IsoPacing.forSpeedOrInferred(usbSpeed, format.maxPacketSize, urbQueue.basePacketsPerUrb, format.bInterval)
         val packetsPerSecond = pacing.packetsPerSecond
         val packetDurationNs = pacing.packetDurationNs
         val packetsPerUrb = pacing.packetsPerUrb
@@ -240,13 +241,24 @@ internal class UsbIsoStreamEngine(
         isoHandle = handle
         // The most one packet may ever carry. An Asynchronous device can ask for more than the
         // nominal rate through feedback (accepted up to FEEDBACK_RATE_TOLERANCE_FRACTION above
-        // it), so the ceiling is that, limited to what the endpoint's wMaxPacketSize holds --
-        // but never below what the nominal rate itself needs, which is what was always sent.
+        // it), so the ceiling is that, limited to what the endpoint's wMaxPacketSize holds.
+        // The endpoint cap is a hard limit: clamping the nominal rate up to it (the old
+        // coerceAtLeast) produced packets larger than wMaxPacketSize, which the native layer
+        // rejected for every URB and stalled the stream forever.
+        val endpointCapSamplesPerPacket = format.maxPacketSize / frameBytes
         val nominalMaxSamplesPerPacket = sampleRateHz / packetsPerSecond + 1
+        if (nominalMaxSamplesPerPacket > endpointCapSamplesPerPacket) {
+            L.e(
+                "UsbIsoStreamEngine: $sampleRateHz Hz needs $nominalMaxSamplesPerPacket samples per " +
+                    "packet at $packetsPerSecond packets/sec, but alt=${format.alternateSetting}'s " +
+                    "wMaxPacketSize=${format.maxPacketSize} holds only $endpointCapSamplesPerPacket -- " +
+                    "not starting the stream")
+            return
+        }
         val feedbackMaxSamplesPerPacket =
             (sampleRateHz * (1.0 + UsbAudioTuning.FEEDBACK_RATE_TOLERANCE_FRACTION) / packetsPerSecond).toInt() + 1
         val maxSamplesPerPacket =
-            minOf(feedbackMaxSamplesPerPacket, format.maxPacketSize / frameBytes)
+            minOf(feedbackMaxSamplesPerPacket, endpointCapSamplesPerPacket)
                 .coerceAtLeast(nominalMaxSamplesPerPacket)
         val scheduler = IsoPacketScheduler(sampleRateHz, packetsPerSecond, maxSamplesPerPacket)
 

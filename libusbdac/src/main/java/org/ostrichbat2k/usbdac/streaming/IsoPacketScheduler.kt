@@ -129,5 +129,22 @@ data class IsoPacing(val packetsPerSecond: Int, val packetDurationNs: Long, val 
                 packetDurationNs = 1_000_000_000L / packetsPerSecond,
                 packetsPerUrb = basePacketsPerUrb * (packetsPerSecond / 1000).coerceAtLeast(1))
         }
+
+        /**
+         * [forSpeed] when the negotiated speed is known; otherwise infer microframe pacing from
+         * [maxPacketSize]: a full-speed endpoint can never declare more than 64 payload bytes, so
+         * anything larger must be high-speed or faster, which schedules per 125us microframe.
+         * `USBDEVFS_GET_SPEED` reports unknown (0) for some devices (the XMOS HIFI DSD, whose
+         * 392-byte packets need microframe pacing), and assuming 1000 packets/sec for them packs
+         * a millisecond of audio into a microframe slot.
+         */
+        fun forSpeedOrInferred(usbSpeed: Int, maxPacketSize: Int, basePacketsPerUrb: Int, bInterval: Int = 1): IsoPacing {
+            val known = usbSpeed in MICROFRAME_SPEEDS || usbSpeed == 1 || usbSpeed == 2
+            val effectiveSpeed =
+                if (known) usbSpeed
+                else if (IsoPacketBudget.effectiveMaxPacketBytes(maxPacketSize) > 64) 3 // high-speed
+                else 2 // full-speed
+            return forSpeed(effectiveSpeed, basePacketsPerUrb, bInterval)
+        }
     }
 }

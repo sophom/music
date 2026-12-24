@@ -490,6 +490,7 @@
     <!-- DSD -->
     <string name="label_tech_dsd">%1$s %2$s MHz</string>
     <string name="title_dsd">DSD</string>
+    <string name="msg_dsd_alt_not_supported">Declared by the device, not yet supported</string>
     <string name="label_dsd_pcm_rate">PCM sample rate</string>
     <string name="msg_dsd_pcm_rate">DSD files are converted to PCM for playback. The higher rate keeps more of the range above 20 kHz and takes more work from the phone. It applies from the next track.</string>
     <string name="label_khz">%s kHz</string>

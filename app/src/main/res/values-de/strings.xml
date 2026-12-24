@@ -482,6 +482,7 @@
     <!-- DSD -->
     <string name="label_tech_dsd">%1$s %2$s MHz</string>
     <string name="title_dsd">DSD</string>
+    <string name="msg_dsd_alt_not_supported">Vom Gerät deklariert, noch nicht unterstützt</string>
     <string name="label_dsd_pcm_rate">PCM-Abtastrate</string>
     <string name="msg_dsd_pcm_rate">DSD-Dateien werden zur Wiedergabe in PCM umgewandelt. Die höhere Rate bewahrt mehr vom Bereich über 20 kHz und fordert das Smartphone stärker. Sie gilt ab dem nächsten Titel.</string>
     <string name="label_khz">%s kHz</string>

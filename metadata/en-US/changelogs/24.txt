@@ -1,0 +1,8 @@
+v0.3.8.2
+
+Fixes:
+- USB DACs whose speed the kernel reports as unknown (such as the XMOS HIFI DSD) now pace isochronous packets at microframe rate when their packets are too large for full-speed, so 88.2 and 96 kHz tracks play instead of stalling
+- DSD converted to PCM now avoids rates no streaming endpoint can carry
+
+Changes:
+- The device page shows a DSD entry when the DAC declares a raw-data alt-setting, marked as not yet supported

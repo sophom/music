@@ -507,6 +507,7 @@
     <!-- DSD -->
     <string name="label_tech_dsd">%1$s %2$s MHz</string>
     <string name="title_dsd">DSD</string>
+    <string name="msg_dsd_alt_not_supported">Déclaré par l\'appareil, pas encore pris en charge</string>
     <string name="label_dsd_pcm_rate">Fréquence d’échantillonnage PCM</string>
     <string name="msg_dsd_pcm_rate">Les fichiers DSD sont convertis en PCM pour la lecture. La fréquence la plus élevée conserve davantage de la plage au-delà de 20 kHz et sollicite davantage le téléphone. Le réglage s’applique à partir du titre suivant.</string>
     <string name="label_khz">%s kHz</string>
