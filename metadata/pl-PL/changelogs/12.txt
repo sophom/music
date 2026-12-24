@@ -1,4 +1,11 @@
-v0.3.6.3
+v0.3.8
 
 Zmiany:
-- Utwory 16-bitowe odtwarzają się teraz bit-perfect na DACach USB oferujących wyłącznie formaty 24-bitowe, zamiast wpadać do miksera systemowego z resamplingiem
+- Miniodtwarzacz płynnie rozwija się w odtwarzacz, a okładka, tytuł i przyciski przechodzą na swoje miejsca
+- Kolejka odtworzona do końca wraca do pierwszego utworu z pauzą
+- Zaktualizowane biblioteki i narzędzia do budowania
+
+Poprawki:
+- Aplikacje zegarków i aut znowu sterują odtwarzaniem, a nie tylko je pokazują
+- Gest Wstecz prowadzi odtwarzacz za palcem
+- Szerokie widżety nie ucinają ostatniego przycisku na ekranach z pięcioma kolumnami

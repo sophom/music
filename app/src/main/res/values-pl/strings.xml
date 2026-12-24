@@ -403,8 +403,6 @@
     <string name="desc_volume_percent">%d%%</string>
     <string name="desc_volume_fixed">Głośności nie da się zmienić na tym urządzeniu</string>
     <string name="content_description_queue">Kolejka</string>
-    <string name="content_description_replay">Odtwórz kolejkę od początku</string>
-    <string name="desc_end_of_queue">Koniec kolejki</string>
     <!-- Starred -->
     <string name="label_starred_playlist">Ulubione</string>
     <string name="menu_star">Dodaj do ulubionych</string>

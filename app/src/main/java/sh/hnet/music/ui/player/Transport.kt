@@ -63,6 +63,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -92,6 +93,9 @@ private val MAX_PLAY = 96.dp
 /** Previous and next against play: smaller squares, 72 to 96 (owner's decision). */
 private const val SIDE_RATIO = 0.75f
 
+private val PLAY_ICON = 40.dp
+private val SIDE_ICON = 32.dp
+
 /** Play's corner radius while paused; while playing it is round. */
 private val PAUSED_RADIUS = 28.dp
 
@@ -104,7 +108,11 @@ private val PAUSED_RADIUS = 28.dp
  * while playing.
  */
 @Composable
-fun Transport(state: PlayerState, player: PlayerConnection) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+fun Transport(state: PlayerState, player: PlayerConnection, motion: PlayerMotion) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // Play and next are the mini player's too and come from there
+    val content = with(motion) { Modifier.playerContent(by = PlayerPart.PLAY) }
+    val playIcon = with(LocalDensity.current) { PLAY_ICON.toPx() }
+    val sideIcon = with(LocalDensity.current) { SIDE_ICON.toPx() }
     val play = ((maxWidth - MODE_BUTTON * 2 - ROW_GAP * 2 - GROUP_GAP * 2) / (1 + SIDE_RATIO * 2)).coerceAtMost(MAX_PLAY)
     val side = play * SIDE_RATIO
     Row(
@@ -113,12 +121,11 @@ fun Transport(state: PlayerState, player: PlayerConnection) = BoxWithConstraints
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val shuffleState = stringResource(if (state.shuffle) R.string.desc_on else R.string.desc_off)
-        ModeToggle(state.shuffle, R.drawable.ic_shuffle, stringResource(R.string.content_description_shuffle), shuffleState) { player.setShuffle(it) }
+        ModeToggle(state.shuffle, R.drawable.ic_shuffle, stringResource(R.string.content_description_shuffle), shuffleState, content) { player.setShuffle(it) }
 
         val previous = remember { MutableInteractionSource() }
         val playPause = remember { MutableInteractionSource() }
         val next = remember { MutableInteractionSource() }
-        val endReason = stringResource(R.string.desc_end_of_queue)
         // Weights as the sizes, in a group exactly as wide as the three squares: square at rest. The
         // group stretches its buttons to its height, so previous and next wrap theirs, centered
         ButtonGroup(
@@ -128,7 +135,7 @@ fun Transport(state: PlayerState, player: PlayerConnection) = BoxWithConstraints
         ) {
             customItem(
                 buttonGroupContent = {
-                    SkipButton(R.drawable.ic_skip_previous, stringResource(R.string.content_description_previous), previous, Modifier.animateWidth(previous).weight(SIDE_RATIO).wrapContentHeight().height(side)) {
+                    SkipButton(R.drawable.ic_skip_previous, stringResource(R.string.content_description_previous), previous, Modifier.animateWidth(previous).weight(SIDE_RATIO).then(content).wrapContentHeight().height(side)) {
                         player.previous()
                     }
                 },
@@ -137,13 +144,12 @@ fun Transport(state: PlayerState, player: PlayerConnection) = BoxWithConstraints
             customItem(
                 buttonGroupContent = {
                     val (icon, label) = when {
-                        state.ended -> R.drawable.ic_replay to R.string.content_description_replay
                         state.isPlaying -> R.drawable.ic_pause to R.string.content_description_pause
                         else -> R.drawable.ic_play_arrow to R.string.content_description_play
                     }
                     FilledIconToggleButton(
                         checked = state.isPlaying,
-                        onCheckedChange = { if (state.ended) player.playFromStart() else player.togglePlayPause() },
+                        onCheckedChange = { player.togglePlayPause() },
                         shapes = IconButtonDefaults.toggleableShapes(shape = RoundedCornerShape(PAUSED_RADIUS), checkedShape = CircleShape),
                         // The same colors playing or paused: the shape tells them apart
                         colors = IconButtonDefaults.filledIconToggleButtonColors(
@@ -153,9 +159,9 @@ fun Transport(state: PlayerState, player: PlayerConnection) = BoxWithConstraints
                             checkedContentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                         interactionSource = playPause,
-                        modifier = Modifier.animateWidth(playPause).weight(1f).fillMaxHeight(),
+                        modifier = Modifier.animateWidth(playPause).weight(1f).then(with(motion) { Modifier.playerPart(PlayerPart.PLAY) { playIcon } }).fillMaxHeight(),
                     ) {
-                        Icon(painterResource(icon), contentDescription = stringResource(label), modifier = Modifier.size(40.dp))
+                        Icon(painterResource(icon), contentDescription = stringResource(label), modifier = Modifier.size(PLAY_ICON))
                     }
                 },
                 menuContent = {},
@@ -166,7 +172,7 @@ fun Transport(state: PlayerState, player: PlayerConnection) = BoxWithConstraints
                         R.drawable.ic_skip_next,
                         stringResource(R.string.content_description_next),
                         next,
-                        Modifier.animateWidth(next).weight(SIDE_RATIO).wrapContentHeight().height(side).semantics { if (state.ended) stateDescription = endReason },
+                        Modifier.animateWidth(next).weight(SIDE_RATIO).then(with(motion) { Modifier.playerPart(PlayerPart.NEXT) { sideIcon } }).wrapContentHeight().height(side),
                         enabled = state.hasNext,
                     ) { player.next() }
                 },
@@ -179,7 +185,7 @@ fun Transport(state: PlayerState, player: PlayerConnection) = BoxWithConstraints
             Player.REPEAT_MODE_ONE -> R.drawable.ic_repeat_one to R.string.desc_repeat_one
             else -> R.drawable.ic_repeat to R.string.desc_repeat_off
         }
-        ModeToggle(state.repeatMode != Player.REPEAT_MODE_OFF, repeatIcon, stringResource(R.string.content_description_repeat), stringResource(repeatState)) { player.cycleRepeat() }
+        ModeToggle(state.repeatMode != Player.REPEAT_MODE_OFF, repeatIcon, stringResource(R.string.content_description_repeat), stringResource(repeatState), content) { player.cycleRepeat() }
     }
 }
 
@@ -200,12 +206,12 @@ private fun SkipButton(
         interactionSource = interactionSource,
         modifier = modifier,
     ) {
-        Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(32.dp))
+        Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(SIDE_ICON))
     }
 }
 
 @Composable
-private fun ModeToggle(checked: Boolean, @DrawableRes icon: Int, label: String, state: String, onChange: (Boolean) -> Unit) {
+private fun ModeToggle(checked: Boolean, @DrawableRes icon: Int, label: String, state: String, modifier: Modifier, onChange: (Boolean) -> Unit) {
     IconToggleButton(
         checked = checked,
         onCheckedChange = onChange,
@@ -214,7 +220,7 @@ private fun ModeToggle(checked: Boolean, @DrawableRes icon: Int, label: String, 
             checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
         shapes = IconButtonDefaults.toggleableShapes(),
-        modifier = Modifier.size(MODE_BUTTON).semantics { stateDescription = state },
+        modifier = modifier.size(MODE_BUTTON).semantics { stateDescription = state },
     ) {
         Icon(painterResource(icon), contentDescription = label)
     }

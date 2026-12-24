@@ -30,9 +30,9 @@ data class PlayerState(
     val shuffle: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val hasNext: Boolean = false,
-    /** The player reached the end of the queue with repeat off (SPEC-now-playing-v2 §5.2). */
-    val ended: Boolean = false,
     val queueSize: Int = 0,
+    /** Grows with every jump of the position, whoever asked for it: while paused nothing else says it moved. */
+    val jumps: Int = 0,
     /** The playlist entry the current item was started from, if any. */
     val currentEntryId: Long? = null,
 )
@@ -50,6 +50,7 @@ data class QueueSnapshot(val items: List<QueueItem> = emptyList(), val current: 
 class PlayerConnection(private val context: Context) {
     private var controller: MediaController? = null
     private var connecting = false
+    private var jumps = 0
     private val pending = mutableListOf<(MediaController) -> Unit>()
 
     private val _state = MutableStateFlow(PlayerState())
@@ -82,6 +83,10 @@ class PlayerConnection(private val context: Context) {
     }
 
     private val listener = object : Player.Listener {
+        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+            jumps++ // onEvents, right after, passes it on
+        }
+
         override fun onEvents(player: Player, events: Player.Events) {
             sync(player)
             if (events.containsAny(
@@ -126,8 +131,8 @@ class PlayerConnection(private val context: Context) {
             repeatMode = player.repeatMode,
             // Repeat one: Next starts the track again, so there always is one
             hasNext = player.hasNextMediaItem() || (player.repeatMode == Player.REPEAT_MODE_ONE && player.mediaItemCount > 0),
-            ended = player.playbackState == Player.STATE_ENDED,
             queueSize = player.mediaItemCount,
+            jumps = jumps,
             currentEntryId = player.currentMediaItem?.playlistEntryId,
         )
     }
@@ -214,20 +219,11 @@ class PlayerConnection(private val context: Context) {
 
     private fun resume(c: MediaController) {
         if (c.playbackState == Player.STATE_IDLE) c.prepare()
-        if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition()
         c.play()
     }
 
     /** Repeat one: the current track again (the queue is just this track then). */
     fun next() = withController { if (it.repeatMode == Player.REPEAT_MODE_ONE) it.seekTo(0) else it.seekToNext() }
-
-    /** After the queue ended: from its first track (§5.2). */
-    fun playFromStart() = withController { c ->
-        if (c.mediaItemCount == 0) return@withController
-        c.seekTo(if (c.shuffleModeEnabled) c.currentTimeline.getFirstWindowIndex(true) else 0, 0)
-        c.prepare()
-        c.play()
-    }
 
     /** Within the first 3 s the previous track, after that the start of this one (Media3's default). */
     fun previous() = withController { if (it.repeatMode == Player.REPEAT_MODE_ONE) it.seekTo(0) else it.seekToPrevious() }

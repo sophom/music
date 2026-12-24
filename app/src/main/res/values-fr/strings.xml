@@ -379,8 +379,6 @@
     <string name="desc_volume_percent">%d %%</string>
     <string name="desc_volume_fixed">Le volume est fixe sur cet appareil</string>
     <string name="content_description_queue">File d’attente</string>
-    <string name="content_description_replay">Lire depuis le début de la file d’attente</string>
-    <string name="desc_end_of_queue">Fin de la file d’attente</string>
     <!-- Starred -->
     <string name="label_starred_playlist">Favoris</string>
     <string name="menu_star">Ajouter aux favoris</string>

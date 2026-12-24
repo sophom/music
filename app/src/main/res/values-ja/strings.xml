@@ -331,8 +331,6 @@
     <string name="desc_volume_percent">%d%%</string>
     <string name="desc_volume_fixed">このデバイスの音量は固定されています</string>
     <string name="content_description_queue">キュー</string>
-    <string name="content_description_replay">キューの最初から再生</string>
-    <string name="desc_end_of_queue">キューの終わり</string>
     <!-- Starred -->
     <string name="label_starred_playlist">お気に入り</string>
     <string name="menu_star">お気に入りに追加</string>

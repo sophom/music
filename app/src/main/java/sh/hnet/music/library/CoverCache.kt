@@ -65,6 +65,9 @@ class CoverCache(context: Context) {
         return track.folderCover?.let { memory.get(key(it, size)) }
     }
 
+    /** The largest thumbnail of [track] in memory, or null. */
+    fun largestCached(track: LibraryTrack): Bitmap? = SIZES.reversed().firstNotNullOfOrNull { cached(track, it) }
+
     /** Sizes the player's surfaces (mini player, now playing) show the current cover at. */
     private val playerSizes: MutableSet<Int> = ConcurrentHashMap.newKeySet()
 

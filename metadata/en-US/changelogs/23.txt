@@ -1,0 +1,5 @@
+v0.3.8.1
+
+Changes:
+- Merged upstream v0.3.8: the mini player grows into Now playing, and a queue played to its end goes back to its first track, paused
+- Updated libraries and build tools

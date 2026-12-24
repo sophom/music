@@ -20,11 +20,14 @@ class PlayCounter(private val player: Player, private val onCounted: (String) ->
     /** When the current stretch of playing began (elapsed realtime), or null while not playing. */
     private var since: Long? = null
     private var counted = false
+    /** The track's length once known: at a change of track the player already gives the next one's. */
+    private var durationMs = 0L
 
     private fun startPlay(id: String?) {
         mediaId = id
         playedMs = 0
         counted = false
+        durationMs = 0
         since = if (player.isPlaying) SystemClock.elapsedRealtime() else null
     }
 
@@ -37,9 +40,10 @@ class PlayCounter(private val player: Player, private val onCounted: (String) ->
     fun check() {
         if (counted) return
         val id = mediaId ?: return
-        val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: return
+        if (player.currentMediaItem?.mediaId == id) player.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.let { durationMs = it }
+        if (durationMs == 0L) return
         val played = playedMs + (since?.let { SystemClock.elapsedRealtime() - it } ?: 0)
-        if (played * 2 >= duration) {
+        if (played * 2 >= durationMs) {
             counted = true
             onCounted(id)
         }

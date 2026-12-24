@@ -20,16 +20,20 @@
         android:clipChildren="false"
         android:clipToPadding="false">
 
-        <!-- As tall as the widget, so it grows with it -->
+        <!-- As tall as the widget, so it grows with it, but never so wide that the buttons don't fit after it (a
+             launcher with five columns): its end margin is their width less the 40 dp they start over the picture, and
+             3 dp to the edge. The label's start margin takes that margin back, and the 40 dp. Play's width depends on
+             its text: here the longest translation's, in a placed widget the text's own (PlaylistWidgetProvider) -->
         <ImageView
             android:id="@+id/widget_cover"
             android:layout_width="wrap_content"
             android:layout_height="match_parent"
             android:layout_alignParentStart="true"
+            android:layout_marginEnd="147dp"
             android:adjustViewBounds="true"
             android:importantForAccessibility="no"
             android:maxWidth="240dp"
-            android:scaleType="fitStart"
+            android:scaleType="fitCenter"
             android:src="@drawable/widget_shape_empty" />
 
         <LinearLayout
@@ -37,7 +41,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_alignParentTop="true"
-            android:layout_marginStart="-40dp"
+            android:layout_marginStart="-187dp"
             android:layout_marginTop="22dp"
             android:layout_marginEnd="3dp"
             android:layout_toEndOf="@id/widget_cover"

@@ -167,13 +167,13 @@ fun SettingsGroupHeader(title: String) {
 
 /** An icon-only button with its label as content description and as a tooltip on long press. */
 @Composable
-fun TooltipIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, enabled: Boolean = true) {
+fun TooltipIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
     ) {
-        IconButton(onClick = onClick, enabled = enabled) {
+        IconButton(onClick = onClick, modifier = modifier, enabled = enabled) {
             Icon(painterResource(icon), contentDescription = label)
         }
     }

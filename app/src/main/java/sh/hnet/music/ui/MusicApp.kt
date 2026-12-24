@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package sh.hnet.music.ui
 
@@ -6,8 +6,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.rememberTransition
@@ -31,6 +31,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBar
@@ -51,8 +52,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +65,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -112,12 +114,15 @@ import sh.hnet.music.ui.library.LocalStarring
 import sh.hnet.music.ui.library.PlaylistActionsHost
 import sh.hnet.music.ui.library.PlaylistScreen
 import sh.hnet.music.ui.library.Starring
+import sh.hnet.music.ui.player.BarContent
+import sh.hnet.music.ui.player.BarPlace
 import sh.hnet.music.ui.player.MiniPlayer
 import sh.hnet.music.ui.player.NowPlayingScreen
 import sh.hnet.music.ui.player.OutputPathScreen
 import sh.hnet.music.ui.player.PlayerViewModel
 import sh.hnet.music.ui.player.QueueSheet
 import sh.hnet.music.ui.player.TrackDetailsScreen
+import sh.hnet.music.ui.player.rememberPlayerMotion
 import sh.hnet.music.ui.search.SearchScreen
 import sh.hnet.music.ui.search.SearchViewModel
 import sh.hnet.music.ui.settings.AboutScreen
@@ -325,7 +330,8 @@ fun MusicApp(openNowPlaying: Int = 0, openPlaylist: Pair<Int, Long> = 0 to -1L) 
     val density = LocalDensity.current
     val bottomOverlay = if (miniShown) miniHeight else 0.dp
     CompositionLocalProvider(LocalAddToPlaylist provides { addRequest = it }, LocalStarring provides starring, LocalBottomOverlay provides bottomOverlay) {
-    SharedTransitionLayout {
+    val barPlace = remember { BarPlace() }
+    val playerMoving = nowPlaying.currentState != nowPlaying.targetState
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -338,19 +344,15 @@ fun MusicApp(openNowPlaying: Int = 0, openPlaylist: Pair<Int, Long> = 0 to -1L) 
             Column {
                 // Absent while the current track can't be shown (its folder lost access, SPEC §13)
                 if (miniShown && currentTrack != null) {
-                    nowPlayingTransition.AnimatedVisibility(
-                        visible = { open -> !open },
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                        modifier = Modifier.onSizeChanged { if (it.height > 0) miniHeight = with(density) { it.height.toDp() } },
-                    ) {
+                    // There until now playing covers all of it, which is drawn over it from its very place
+                    if (playerMoving || !nowPlaying.currentState) Box(Modifier.onSizeChanged { if (it.height > 0) miniHeight = with(density) { it.height.toDp() } }) {
                         MiniPlayer(
                             track = currentTrack,
                             state = playerState,
                             onPlayPause = playerModel.player::togglePlayPause,
                             onNext = playerModel.player::next,
                             onOpen = { openNowPlaying() },
-                            modifier = Modifier.sharedBounds(rememberSharedContentState("player"), this),
+                            place = barPlace,
                         )
                     }
                 }
@@ -580,7 +582,7 @@ fun MusicApp(openNowPlaying: Int = 0, openPlaylist: Pair<Int, Long> = 0 to -1L) 
         }
     }
     // Now playing over everything, without navigation bar and mini player (SPEC §3.3)
-    nowPlayingTransition.AnimatedVisibility(visible = { open -> open }, enter = fadeIn(), exit = fadeOut()) {
+    nowPlayingTransition.AnimatedVisibility(visible = { open -> open }, enter = EnterTransition.None, exit = ExitTransition.None) {
         // Registered here, after the destinations, so they win over the pages' own Back while open
         BackHandler(enabled = detailsOpen) { detailsOpen = false }
         BackHandler(enabled = equalizerOpen) { equalizerOpen = false }
@@ -591,18 +593,27 @@ fun MusicApp(openNowPlaying: Int = 0, openPlaylist: Pair<Int, Long> = 0 to -1L) 
             settingsOpen = if (settingsOpen?.startsWith(DEVICE_PAGE) == true && !deviceFromPlayer) "output" else null
         }
         BackHandler(enabled = settingsOpen != null) { leaveSettings() }
-        PredictiveBackHandler(enabled = nowPlaying.targetState && !detailsOpen && !equalizerOpen && settingsOpen == null && !outputOpen) { events ->
+        // Seeking makes closed the target at the gesture's first move: the handler stays on until the gesture ends
+        var backGesture by remember { mutableStateOf(false) }
+        PredictiveBackHandler(enabled = (nowPlaying.targetState || backGesture) && !detailsOpen && !equalizerOpen && settingsOpen == null && !outputOpen) { events ->
+            backGesture = true
             try {
                 events.collect { nowPlaying.seekTo(it.progress, targetState = false) }
             } catch (canceled: CancellationException) {
                 // The gesture was canceled: back to fully open
                 scope.launch { nowPlaying.animateTo(true) }
                 throw canceled
+            } finally {
+                backGesture = false
             }
             // Closing disables this handler, which cancels its coroutine: run outside it
             scope.launch { nowPlaying.animateTo(false) }
         }
-        Box(Modifier.fillMaxSize().sharedBounds(rememberSharedContentState("player"), this)) {
+        val motion = rememberPlayerMotion(barPlace, this, playerMoving)
+        Box(with(motion) { Modifier.fillMaxSize().playerSurface() }) {
+            if (playerMoving && miniShown) CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                BarContent(currentTrack, playerState, onPlayPause = {}, onNext = {}, { part, width -> with(motion) { Modifier.barPart(part, width) } }, Modifier.padding(end = 16.dp).clearAndSetSemantics {}, still = true)
+            }
             NowPlayingScreen(
                 track = currentTrack,
                 details = currentDetails,
@@ -610,6 +621,7 @@ fun MusicApp(openNowPlaying: Int = 0, openPlaylist: Pair<Int, Long> = 0 to -1L) 
                 state = playerState,
                 player = playerModel.player,
                 dragArea = dragToClose,
+                motion = motion,
                 onClose = { closeNowPlaying() },
                 onGoToArtist = goToArtist,
                 onGoToAlbum = goToAlbum,
@@ -703,7 +715,6 @@ fun MusicApp(openNowPlaying: Int = 0, openPlaylist: Pair<Int, Long> = 0 to -1L) 
                 Snackbar(data, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.padding(horizontal = 12.dp))
             }
         }
-    }
     }
     }
     PlaylistActionsHost(

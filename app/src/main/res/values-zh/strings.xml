@@ -331,8 +331,6 @@
     <string name="desc_volume_percent">%d%%</string>
     <string name="desc_volume_fixed">此设备的音量已固定</string>
     <string name="content_description_queue">播放队列</string>
-    <string name="content_description_replay">从队列开头播放</string>
-    <string name="desc_end_of_queue">已到达播放队列末尾</string>
     <!-- Starred -->
     <string name="label_starred_playlist">已加星标</string>
     <string name="menu_star">加星标</string>

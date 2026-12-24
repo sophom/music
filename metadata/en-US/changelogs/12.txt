@@ -1,4 +1,11 @@
-v0.3.6.3
+v0.3.8
 
 Changes:
-- 16-bit tracks now play bit-perfect on USB DACs that only offer 24-bit formats, instead of falling back to the system mixer and its resampling
+- The mini player now grows into Now playing, its cover, title and buttons moving to their places
+- A queue played to its end goes back to its first track, paused
+- Updated libraries and build tools
+
+Fixes:
+- Watch and car apps can control playback again, not just show it
+- The Back gesture on Now playing follows your finger
+- The wide widgets no longer cut off their last button on screens with five columns

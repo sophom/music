@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
@@ -57,6 +56,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -103,6 +103,7 @@ fun NowPlayingScreen(
     state: PlayerState,
     player: PlayerConnection,
     dragArea: Modifier,
+    motion: PlayerMotion,
     onClose: () -> Unit,
     onGoToArtist: (String) -> Unit,
     onGoToAlbum: (LibraryTrack) -> Unit,
@@ -114,9 +115,10 @@ fun NowPlayingScreen(
     modifier: Modifier = Modifier,
 ) {
     // A Surface, not just a background: it also sets the content color (onSurface), which this
-    // overlay outside the Scaffold wouldn't get otherwise (black text and icons in dark theme)
+    // overlay outside the Scaffold wouldn't get otherwise (black text and icons in dark theme). The background
+    // itself is PlayerMotion.playerSurface around it, which grows from the mini player
     val volumeBar = remember { VolumeBarState() }
-    Surface(modifier.fillMaxSize().closesVolumeBar(volumeBar), color = MaterialTheme.colorScheme.surface) {
+    Surface(modifier.fillMaxSize().closesVolumeBar(volumeBar), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
     // Portrait only, as the whole app (the activity is locked to portrait)
     Column(
         Modifier
@@ -124,18 +126,18 @@ fun NowPlayingScreen(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        Row(Modifier.fillMaxWidth().height(64.dp).then(dragArea).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(with(motion) { Modifier.playerContent() }.fillMaxWidth().height(64.dp).then(dragArea).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TooltipIconButton(R.drawable.ic_keyboard_arrow_down, stringResource(R.string.content_description_close_now_playing), onClose)
         }
         Box(
             Modifier.weight(1f).fillMaxWidth().heightIn(min = 200.dp).then(dragArea).padding(horizontal = 24.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Cover(track, RoundedCornerShape(28.dp), Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true), player = true)
+            Cover(track, RectangleShape, Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true).then(with(motion) { Modifier.playerCover() }), player = true, iconScale = motion::coverIconScale)
         }
         Spacer(Modifier.height(20.dp))
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp)) {
-            Controls(track, details, gain, state, player, volumeBar, onGoToArtist, onGoToAlbum, onDetails, onQueue, onOutputSettings, onOutput, onPlaybackSettings)
+            Controls(track, details, gain, state, player, motion, volumeBar, onGoToArtist, onGoToAlbum, onDetails, onQueue, onOutputSettings, onOutput, onPlaybackSettings)
         }
     }
     }
@@ -148,6 +150,7 @@ private fun ColumnScope.Controls(
     gain: AppliedGain?,
     state: PlayerState,
     player: PlayerConnection,
+    motion: PlayerMotion,
     volumeBar: VolumeBarState,
     onGoToArtist: (String) -> Unit,
     onGoToAlbum: (LibraryTrack) -> Unit,
@@ -157,6 +160,9 @@ private fun ColumnScope.Controls(
     onOutput: () -> Unit,
     onPlaybackSettings: () -> Unit,
 ) {
+    // The chips and the seek bar lie between the texts and play, the rest goes with play
+    val lastText = if (track?.artists.isNullOrEmpty()) PlayerPart.TITLE else PlayerPart.ARTIST
+    val content = with(motion) { Modifier.playerContent(by = PlayerPart.PLAY) }
     // Title block and the track's actions
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -164,29 +170,51 @@ private fun ColumnScope.Controls(
             // track starts from the beginning
             val title = track?.displayTitle.orEmpty()
             key(title) {
+                val width = remember { TextWidth() }
                 Text(
                     title,
                     style = MaterialTheme.typography.headlineSmall,
                     maxLines = 1,
-                    modifier = Modifier.titleMarquee(),
+                    softWrap = false,
+                    onTextLayout = width::onLayout,
+                    modifier = with(motion) { Modifier.playerPart(PlayerPart.TITLE, width::get) }.titleMarquee(still = motion.moving),
                 )
             }
-            track?.artists?.joinToString(", ")?.ifEmpty { null }?.let {
-                Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val artists = track?.artists?.joinToString(", ")?.ifEmpty { null }
+            if (artists != null) {
+                val width = remember { TextWidth() }
+                Text(
+                    artists,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    onTextLayout = width::onLayout,
+                    modifier = with(motion) { Modifier.playerPart(PlayerPart.ARTIST, width::get) },
+                )
             }
             track?.album?.ifBlank { null }?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = with(motion) { Modifier.playerContent(by = lastText) },
+                )
             }
         }
         if (track != null) {
-            StarButton(track)
-            TrackActions(track, onGoToArtist, onGoToAlbum, onDetails)
+            Row(with(motion) { Modifier.playerContent(by = PlayerPart.TITLE) }) {
+                StarButton(track)
+                TrackActions(track, onGoToArtist, onGoToAlbum, onDetails)
+            }
         }
     }
     Spacer(Modifier.height(12.dp))
     val bitPerfect by (LocalContext.current.applicationContext as MusicApplication).bitPerfect.active.collectAsStateWithLifecycle()
     // Technical details: only here and on the details page (SPEC §2.5)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.heightIn(min = 32.dp)) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = with(motion) { Modifier.playerContent(by = lastText, until = PlayerPart.PLAY) }.heightIn(min = 32.dp)) {
         if (details != null) item { AssistChip(onClick = onDetails, label = { Text(techLabel(details)) }) }
         // Each chip opens what it is about: the file's details, the output's or the playback settings
         // Sent to the USB DAC unchanged: ReplayGain doesn't apply, so its chip gives way (SPEC §9.3)
@@ -201,14 +229,17 @@ private fun ColumnScope.Controls(
         }
     }
     Spacer(Modifier.height(12.dp))
-    SeekBar(state, player, track?.durationMs)
+    Column(with(motion) { Modifier.playerContent(by = lastText, until = PlayerPart.PLAY) }) { SeekBar(state, player, track?.durationMs) }
     Spacer(Modifier.height(16.dp))
-    Transport(state, player)
+    Transport(state, player, motion)
     Spacer(Modifier.height(16.dp))
     // The output music plays on, or would play on before anything has (SPEC-output-and-grid §A2)
     val outputs by (LocalContext.current.applicationContext as MusicApplication).outputs.system.collectAsStateWithLifecycle()
-    BottomRow(volumeBar, outputs.current, onOutput = onOutput, onQueue = onQueue)
+    BottomRow(volumeBar, outputs.current, onOutput = onOutput, onQueue = onQueue, modifier = content)
 }
+
+/** The cover's corners. */
+val COVER_RADIUS = 28.dp
 
 /** Slider with elapsed and total time; the label follows a drag, the seek happens on release. */
 @Composable
@@ -221,7 +252,7 @@ private fun SeekBar(state: PlayerState, player: PlayerConnection, libraryDuratio
     val pressed by interaction.collectIsPressedAsState()
     val touching = dragged || pressed
     val sliderState = remember { SliderState() }
-    LaunchedEffect(state.currentId, state.isPlaying) {
+    LaunchedEffect(state.currentId, state.isPlaying, state.jumps) {
         while (true) {
             position = player.positionMs()
             if (!state.isPlaying) break
@@ -233,10 +264,8 @@ private fun SeekBar(state: PlayerState, player: PlayerConnection, libraryDuratio
     val known = state.durationMs.takeIf { it > 0 } ?: libraryDurationMs?.takeIf { it > 0 }
     val duration = known ?: 1
     // The player leads unless the finger does
-    // The queue has ended: rewound to 0:00 (SPEC-now-playing-v2 §5.2)
-    val at = if (state.ended) 0L else position
-    SideEffect { if (!touching && known != null) sliderState.value = (at.toFloat() / duration).coerceIn(0f, 1f) }
-    val shown = if (touching) (sliderState.value * duration).toLong() else at.coerceAtMost(duration)
+    SideEffect { if (!touching && known != null) sliderState.value = (position.toFloat() / duration).coerceIn(0f, 1f) }
+    val shown = if (touching) (sliderState.value * duration).toLong() else position.coerceAtMost(duration)
     val value = stringResource(R.string.desc_seek_position, formatDuration(shown), formatDuration(known ?: 0))
     val back = stringResource(R.string.label_seek_back)
     val forward = stringResource(R.string.label_seek_forward)
@@ -361,9 +390,10 @@ private fun Item(text: String, @DrawableRes icon: Int, index: Int, count: Int, o
  * ends fading out over [fade] instead of being cut. The fade at the start lies outside the text's own
  * place, in the margin or gap before it, so a title at rest stays whole and in line with the texts
  * under it; [fade] is at most that gap. A title that fits its line doesn't scroll and isn't faded.
+ * [still]: held at its start, while the two players' titles go over each other. The text must not wrap (softWrap).
  */
 @Composable
-internal fun Modifier.titleMarquee(fade: Dp = TITLE_FADE): Modifier {
+internal fun Modifier.titleMarquee(fade: Dp = TITLE_FADE, still: Boolean = false): Modifier {
     // A title that fits doesn't scroll, so its ends stay sharp. Written while measuring and read while drawing only.
     var scrolls by remember { mutableStateOf(false) }
     return this
@@ -391,7 +421,7 @@ internal fun Modifier.titleMarquee(fade: Dp = TITLE_FADE): Modifier {
                 blendMode = BlendMode.DstIn,
             )
         }
-        .basicMarquee(iterations = Int.MAX_VALUE, repeatDelayMillis = TITLE_PAUSE_MS, initialDelayMillis = TITLE_PAUSE_MS)
+        .then(if (still) Modifier else Modifier.basicMarquee(iterations = Int.MAX_VALUE, repeatDelayMillis = TITLE_PAUSE_MS, initialDelayMillis = TITLE_PAUSE_MS))
         .padding(start = fade)
 }
 

@@ -355,8 +355,6 @@
     <string name="desc_volume_percent">%d %%</string>
     <string name="desc_volume_fixed">Die Lautstärke ist auf diesem Gerät fest eingestellt</string>
     <string name="content_description_queue">Warteschlange</string>
-    <string name="content_description_replay">Ab dem Anfang der Warteschlange abspielen</string>
-    <string name="desc_end_of_queue">Ende der Warteschlange</string>
     <!-- Starred -->
     <string name="label_starred_playlist">Favoriten</string>
     <string name="menu_star">Zu Favoriten hinzufügen</string>

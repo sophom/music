@@ -8,7 +8,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.util.SizeF
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.edit
@@ -129,6 +132,7 @@ open class PlaylistWidgetProvider : AppWidgetProvider() {
                 setImageViewBitmap(R.id.widget_cover, picture)
                 // In the app's language: what a layout says by itself is in the launcher's
                 setTextViewText(R.id.widget_play_label, context.getString(R.string.content_description_play))
+                roomForButtons(context)
                 setTextViewText(R.id.widget_title, name)
                 setTextViewText(R.id.widget_text, length)
                 setContentDescription(R.id.widget_play, context.getString(R.string.content_description_widget_play_playlist, name))
@@ -169,8 +173,25 @@ open class PlaylistWidgetProvider : AppWidgetProvider() {
                 common()
                 setTextViewText(R.id.widget_text, text)
                 setViewVisibility(R.id.widget_buttons, View.GONE)
+                roomForButtons(context)
             }
             return sized(bar(false), bar(true), square, wide)
+        }
+
+        /**
+         * The wide layout's margins (explained there) for Play as wide as its text is in the app's language and
+         * the system's font size, so the picture is as large as the buttons after it allow.
+         */
+        private fun RemoteViews.roomForButtons(context: Context) {
+            val metrics = context.resources.displayMetrics
+            val paint = Paint().apply {
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, PLAY_LABEL_SP, metrics)
+            }
+            val label = paint.measureText(context.getString(R.string.content_description_play)) / metrics.density
+            val room = BUTTONS_DP + label - OVERLAP_DP + EDGE_DP
+            setViewLayoutMargin(R.id.widget_cover, RemoteViews.MARGIN_END, room, TypedValue.COMPLEX_UNIT_DIP)
+            setViewLayoutMargin(R.id.widget_label, RemoteViews.MARGIN_START, -room - OVERLAP_DP, TypedValue.COMPLEX_UNIT_DIP)
         }
 
         /** The floating bar without Play/Pause (that is Now playing's), its label as wide as the room after the picture. */
@@ -207,6 +228,14 @@ open class PlaylistWidgetProvider : AppWidgetProvider() {
 
         /** Padding, picture, gap, Play and Shuffle, padding: four cells; three get the square. */
         private const val WIDE_DP = 300f
+
+        /** widget_playlist_floating_wide: Play without its text and Shuffle, with the gaps in and between them. */
+        private const val BUTTONS_DP = 114f
+        private const val PLAY_LABEL_SP = 14f
+
+        /** How far the label and the buttons start over the picture, and what stays free after the buttons. */
+        private const val OVERLAP_DP = 40f
+        private const val EDGE_DP = 3f
     }
 }
 

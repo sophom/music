@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -39,10 +40,11 @@ import sh.hnet.music.library.Albums
  * A track's cover – the file's own picture, else its folder image – square and cropped, or the
  * placeholder (SPEC §4.5) when it has none.
  * The placeholder also shows while the picture loads, so nothing jumps. [player] marks the mini
- * player and now playing, whose neighboring tracks' covers are loaded ahead.
+ * player and now playing, whose neighboring tracks' covers are loaded ahead. [iconScale]: the placeholder's icon
+ * against the rest of it, read while drawing.
  */
 @Composable
-fun Cover(track: LibraryTrack?, shape: Shape, modifier: Modifier = Modifier, player: Boolean = false) {
+fun Cover(track: LibraryTrack?, shape: Shape, modifier: Modifier = Modifier, player: Boolean = false, iconScale: () -> Float = { 1f }) {
     BoxWithConstraints(modifier.clip(shape)) {
         val px = with(LocalDensity.current) { maxWidth.roundToPx() }
         val covers = (LocalContext.current.applicationContext as MusicApplication).covers
@@ -65,11 +67,12 @@ fun Cover(track: LibraryTrack?, shape: Shape, modifier: Modifier = Modifier, pla
             shown.album = album
             if (cached == null && track?.hasCover == true) value = covers.load(track, size)?.asImageBitmap()
         }
-        val picture = image
+        // Now playing's own size may still be loading: another one in memory stands in until it is there
+        val picture = image ?: if (player && track != null) remember(track) { covers.largestCached(track)?.asImageBitmap() } else null
         if (picture != null) {
             Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
-            CoverPlaceholder(iconSize(maxWidth))
+            CoverPlaceholder(iconSize(maxWidth), iconScale)
         }
     }
 }
@@ -88,13 +91,13 @@ private fun iconSize(width: Dp): Dp = when {
 }
 
 @Composable
-private fun CoverPlaceholder(icon: Dp) {
+private fun CoverPlaceholder(icon: Dp, iconScale: () -> Float) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
         Box(
             Modifier.fillMaxSize(0.62f).clip(MaterialShapes.Cookie9Sided.toShape()).background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(R.drawable.ic_album), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(icon))
+            Icon(painterResource(R.drawable.ic_album), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(icon).graphicsLayer { scaleX = iconScale(); scaleY = scaleX })
         }
     }
 }
