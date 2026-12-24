@@ -49,6 +49,7 @@ import sh.hnet.music.data.Track
 import sh.hnet.music.playback.AppliedGain
 import sh.hnet.music.playback.AudioOutput
 import sh.hnet.music.playback.CurrentOutput
+import sh.hnet.music.playback.OutputDevices
 import sh.hnet.music.playback.OutputKind
 import sh.hnet.music.playback.SoundPath
 import sh.hnet.music.playback.gainTags
@@ -89,6 +90,7 @@ fun OutputPathScreen(
     val app = context.applicationContext as MusicApplication
     val outputs by app.outputs.system.collectAsStateWithLifecycle()
     val devices by app.outputs.devices.collectAsStateWithLifecycle()
+    val capabilities by app.usb.capabilities.collectAsStateWithLifecycle()
     val stream by app.bitPerfect.stream.collectAsStateWithLifecycle()
     val equalizer by app.equalizer.state.collectAsStateWithLifecycle()
     // The settings come from DataStore a moment later than the rest: the steps wait for them (the top bar doesn't), so
@@ -126,6 +128,7 @@ fun OutputPathScreen(
                         equalizerChanges = SoundPath.changes(equalizer.current),
                         dsdPcmRate = dsdPcmRate,
                         dsdBoost = dsdBoost,
+                        dsdSupportedRates = OutputDevices.dsdSupportedRates(capabilities, outputs, output?.key),
                     ),
                 )
             }
@@ -296,7 +299,11 @@ private fun fileText(details: Track): String {
 @Composable
 private fun dsdText(dsd: SoundPath.Dsd): String = when (dsd) {
     SoundPath.Dsd.AsDop -> stringResource(R.string.label_dsd_as_dop)
-    is SoundPath.Dsd.ToPcm -> stringResource(if (dsd.boost) R.string.label_dsd_to_pcm_boost else R.string.label_dsd_to_pcm, sampleRateText(dsd.rate))
+    is SoundPath.Dsd.ToPcm -> when {
+        dsd.fellBack -> stringResource(R.string.label_dsd_to_pcm_fallback, sampleRateText(dsd.rate))
+        dsd.boost -> stringResource(R.string.label_dsd_to_pcm_boost, sampleRateText(dsd.rate))
+        else -> stringResource(R.string.label_dsd_to_pcm, sampleRateText(dsd.rate))
+    }
 }
 
 @Composable
@@ -329,6 +336,7 @@ private fun routeText(output: AudioOutput, route: SoundPath.Route): String = whe
 @Composable
 private fun whyText(why: SoundPath.Why): String = when (why) {
     is SoundPath.Why.NoDop -> stringResource(R.string.msg_why_not_dop, sampleRateText(why.rate))
+    is SoundPath.Why.FallbackRate -> stringResource(R.string.msg_why_fallback_rate, sampleRateText(why.from), sampleRateText(why.to))
     is SoundPath.Why.Format -> stringResource(R.string.msg_why_not_bit_perfect, pluralStringResource(R.plurals.label_bit_count, why.bits, why.bits), sampleRateText(why.rate))
     SoundPath.Why.Depth -> stringResource(R.string.msg_why_depth)
     SoundPath.Why.Channels -> stringResource(R.string.msg_why_channels)

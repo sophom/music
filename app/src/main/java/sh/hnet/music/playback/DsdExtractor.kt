@@ -28,8 +28,8 @@ import sh.hnet.music.tags.TagFormatException
 
 /** How a DSD file is to be played, asked when it is opened. */
 interface DsdPlayback {
-    /** The PCM rate from the settings (88 200 or 176 400). */
-    fun pcmRate(): Int
+    /** The PCM rate a [dsdRate] stream converts to: the setting (88 200 or 176 400), halved until the device takes one. */
+    fun pcmRate(dsdRate: Int): Int
 
     /** The gain of the conversion to PCM: 6 dB to play DSD as loud as PCM, or 0. */
     fun pcmGainDb(): Float
@@ -158,7 +158,7 @@ class DsdExtractor(private val settings: DsdPlayback) : Extractor {
             outFrameBytes = s.channels * 3
             maxBytes = packer.maxOutputBytes(GROUP)
         } else {
-            val pcm = DsdToPcm(s.channels, s.sampleRate, DsdToPcm.pcmRateFor(s.sampleRate, settings.pcmRate()), settings.pcmGainDb())
+            val pcm = DsdToPcm(s.channels, s.sampleRate, settings.pcmRate(s.sampleRate), settings.pcmGainDb())
             converter = pcm
             dop = null
             outRate = pcm.pcmRate

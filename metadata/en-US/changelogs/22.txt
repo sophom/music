@@ -1,0 +1,6 @@
+v0.3.7.12
+
+Fixes:
+- DSD converts at the highest rate the connected DAC takes: 88.2 kHz falls back to 44.1 kHz instead of claiming the rate is unsupported
+- A 24-bit / 96 kHz track on a DAC without 96 kHz is converted to 48 kHz and says so, instead of playing through the system mixer silently
+- The device page now shows the DAC's reported bit depths and sample rates when bit-perfect output is enabled for it

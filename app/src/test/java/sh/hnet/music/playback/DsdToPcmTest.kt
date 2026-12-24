@@ -191,4 +191,14 @@ class DsdToPcmTest {
         assertEquals(192_000, DsdToPcm.pcmRateFor(3_072_000 * 4, 176_400))
         assertEquals(352_800, DsdToPcm.pcmRateFor(dsd64, 705_600))
     }
+
+    @Test
+    fun rateFallsBackToASupportedRate() {
+        // 88.2 kHz is not taken: 44.1 kHz is the highest divisor rate the device lists
+        assertEquals(44_100, DsdToPcm.pcmRateFor(dsd64, 88_200, setOf(32_000, 44_100, 48_000, 96_000)))
+        assertEquals(88_200, DsdToPcm.pcmRateFor(dsd64, 88_200, setOf(44_100, 88_200)))
+        assertEquals(44_100, DsdToPcm.pcmRateFor(dsd64 * 2, 176_400, setOf(44_100, 48_000)))
+        // Nothing supported: the family base, never below it
+        assertEquals(44_100, DsdToPcm.pcmRateFor(dsd64, 88_200, emptySet()))
+    }
 }

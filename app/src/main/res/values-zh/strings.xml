@@ -614,6 +614,7 @@
     <string name="label_dsd_as_dop">以 DoP 方式发送</string>
     <string name="label_dsd_to_pcm">已转换为 PCM：%1$s kHz</string>
     <string name="label_dsd_to_pcm_boost">已转换为 PCM：%1$s kHz，+6 dB</string>
+    <string name="label_dsd_to_pcm_fallback">已转换为 PCM：%1$s kHz（该设备不支持更高的采样率）</string>
     <string name="label_volume_system">系统音量</string>
     <string name="label_volume_device">在设备端调节</string>
     <string name="label_kind_wired">有线</string>
@@ -621,6 +622,7 @@
     <string name="desc_path_mixer_plain">系统混音器：32 位浮点，%1$s kHz</string>
     <string name="desc_path_dop">USB，DoP：%1$s，承载于 %2$s kHz，%3$s</string>
     <string name="msg_why_not_bit_perfect">此设备在独占源码模式下不支持 %1$s、%2$s kHz，因此该文件将经由系统混音器播放。</string>
+    <string name="msg_why_fallback_rate">此设备不支持 %1$s kHz，因此该文件将转换为 %2$s kHz——并非独占源码模式。</string>
     <string name="msg_why_not_dop">DoP 需要在独占源码模式下使用 %1$s kHz，而此设备不支持，因此 DSD 将转换为 PCM。</string>
     <string name="msg_why_depth">本应用的独占源码模式仅支持 16 位和 24 位文件，因此该文件将经由系统混音器播放。</string>
     <string name="msg_why_channels">本应用的独占源码模式仅支持单声道和立体声文件，因此该文件将经由系统混音器播放。</string>

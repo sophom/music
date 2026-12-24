@@ -226,6 +226,7 @@ fun DeviceScreen(
     val (view, app) = rememberOutputsView()
     val devices by app.outputs.devices.collectAsStateWithLifecycle()
     val system by app.outputs.system.collectAsStateWithLifecycle()
+    val capabilities by app.usb.capabilities.collectAsStateWithLifecycle()
     // The output in use has a page before music first plays on it; a forgotten device's page is on its way out
     var forgetting by remember { mutableStateOf(false) }
     val device = devices.byKey(key) ?: view.current?.takeIf { it.key == key }?.let { devices.deviceFor(it) }
@@ -303,8 +304,10 @@ fun DeviceScreen(
                 }
             }
         }
-        if (usb && isConnected) {
-            val groups = OutputDevices.grouped(system.bitPerfectFormats[key].orEmpty())
+        if (usb && isConnected && device.bitPerfect) {
+            // What the DAC's descriptors report when a direct session is up; else the system's formats
+            val reported = capabilities?.let { OutputDevices.formats(it) }.orEmpty()
+            val groups = OutputDevices.grouped(if (reported.isNotEmpty()) reported else system.bitPerfectFormats[key].orEmpty())
             // Read here: the group's rows are built outside composition's reach of these helpers
             val rows = groups.map { sampleSize(it) to rates(it) }
             SettingsGroup(stringResource(R.string.title_bit_perfect_formats)) {
@@ -359,10 +362,10 @@ private fun sampleSize(group: OutputFormatGroup): String {
     return stringResource(R.string.label_format_channels, size, channelsText(group.channels))
 }
 
-/** "44.1, 48, 96 kHz"; "44,1; 48; 96 kHz" where the comma is the decimal mark. */
+/** "96, 48, 44.1 kHz"; "96; 48; 44,1 kHz" where the comma is the decimal mark. */
 @Composable
 private fun rates(group: OutputFormatGroup): String {
-    val all = group.sampleRates.map { sampleRateText(it) }
+    val all = group.sampleRates.sortedDescending().map { sampleRateText(it) }
     val comma = DecimalFormatSymbols.getInstance(LocalConfiguration.current.locales[0]).decimalSeparator == ','
     return stringResource(R.string.label_rates_khz, all.joinToString(if (comma) "; " else ", "))
 }

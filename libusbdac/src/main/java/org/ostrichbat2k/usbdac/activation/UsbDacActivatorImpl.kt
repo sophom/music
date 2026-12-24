@@ -92,13 +92,17 @@ internal class UsbDacActivatorImpl(
             return null
         }
         val deviceName = device.productName ?: device.deviceName
-        onCapabilities(
+        // Published again once the clock ranges (UAC 2/3) and channel count (UAC 3) are known,
+        // below: the first copy only describes the descriptors, which is enough to start.
+        fun publish(topology: UacPlaybackTopology, rates: List<Pair<Int, Int>> = emptyList()) = onCapabilities(
             UsbDeviceCapabilities(
                 deviceName = deviceName,
                 vendorId = device.vendorId,
                 productId = device.productId,
-                topology = found,
-                interfaces = UsbAudioController.listInterfaces(device, found)))
+                topology = topology,
+                interfaces = UsbAudioController.listInterfaces(device, topology),
+                clockSupportedRates = rates))
+        publish(found)
         val format =
             found.formats.firstOrNull { it.bitResolution == getPreferredBitResolution() }
                 ?: found.formats.firstOrNull()
@@ -125,11 +129,13 @@ internal class UsbDacActivatorImpl(
         // UsbAudioOutputProvider consults it -- an empty result here (couldn't read, not
         // "nothing supported") falls back to its old hardcoded guess rather than refusing every
         // rate.
+        var clockRanges: List<Pair<Int, Int>> = emptyList()
         if (found.uacVersion != 1) {
-            val ranges =
+            clockRanges =
                 cached?.clockSupportedRates ?: (UsbAudioController.getClockFrequencyRanges(session) ?: emptyList())
-            session = session.copy(clockSupportedRates = ranges)
-            log("Clock ${found.clockSourceId} supported rate ranges: $ranges")
+            session = session.copy(clockSupportedRates = clockRanges)
+            log("Clock ${found.clockSourceId} supported rate ranges: $clockRanges")
+            publish(found, clockRanges)
         }
 
         // UAC 3.0 pushes the real channel count into a separate Cluster Descriptor fetch that
@@ -152,13 +158,7 @@ internal class UsbDacActivatorImpl(
                 found = found.copy(channelCount = channels)
                 session = session.copy(topology = found)
                 log("Cluster ${format.clusterDescriptorId} declares $channels channel(s)")
-                onCapabilities(
-                    UsbDeviceCapabilities(
-                        deviceName = deviceName,
-                        vendorId = device.vendorId,
-                        productId = device.productId,
-                        topology = found,
-                        interfaces = UsbAudioController.listInterfaces(device, found)))
+                publish(found, clockRanges)
             }
         }
 

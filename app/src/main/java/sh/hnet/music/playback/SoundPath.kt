@@ -32,11 +32,13 @@ object SoundPath {
         /** Settings › Playback › DSD: the preferred PCM rate and +6 dB. */
         val dsdPcmRate: Int,
         val dsdBoost: Boolean,
+        /** The device's rates to pick a DSD conversion from; null when unknown. */
+        val dsdSupportedRates: Set<Int>? = null,
     )
 
     sealed interface Dsd {
         data object AsDop : Dsd
-        data class ToPcm(val rate: Int, val boost: Boolean) : Dsd
+        data class ToPcm(val rate: Int, val boost: Boolean, val fellBack: Boolean = false) : Dsd
     }
 
     sealed interface Gain {
@@ -65,6 +67,8 @@ object SoundPath {
     sealed interface Why {
         data class NoDop(val rate: Int) : Why
         data class Format(val bits: Int, val rate: Int) : Why
+        /** Halved to a rate the device takes (96 kHz to 48 kHz): resampled, not bit-perfect. */
+        data class FallbackRate(val from: Int, val to: Int) : Why
         data object Depth : Why
         data object Channels : Why
     }
@@ -96,7 +100,9 @@ object SoundPath {
     fun of(input: Input): Path {
         val dsd = input.dsdRate
         // What leaves Music: the file's rate, or the rate DSD is converted to, or DoP's carrier
-        val pcmRate = if (dsd != null) DsdToPcm.pcmRateFor(dsd, input.dsdPcmRate) else input.sampleRate
+        val pcmRate = if (dsd != null) DsdToPcm.pcmRateFor(dsd, input.dsdPcmRate, input.dsdSupportedRates) else input.sampleRate
+        // Halved for the device (88.2 kHz to 44.1 kHz): the conversion took a rate below the setting
+        val fellBack = dsd != null && pcmRate != DsdToPcm.pcmRateFor(dsd, input.dsdPcmRate)
         val dopRate = if (dsd != null) DsdToDop.pcmRate(dsd) else 0
         val stream = input.stream.takeIf { input.usbSwitchOn }
         // What Music can carry exactly at all (BitPerfect.choose's checks): never claimed for anything else, whatever the controller last said
@@ -116,6 +122,9 @@ object SoundPath {
             // Music's own limits follow from the file itself
             input.channels > 2 -> Why.Channels
             input.bits != null && input.bits !in EXACT_BITS -> Why.Depth
+            // Halved to a rate the device takes: the stream says so at the rate it plays at
+            stream?.refusal == Refusal.FALLBACK_RATE && stream.sampleRate < input.sampleRate ->
+                Why.FallbackRate(input.sampleRate, stream.sampleRate)
             // Otherwise only from a refusal about this stream: the controller may already be deciding the next one
             stream == null || stream.bitPerfect || stream.sampleRate != input.sampleRate -> null
             // A decoder's float output, where the file gives no depth
@@ -139,7 +148,7 @@ object SoundPath {
             dsd = when {
                 dsd == null -> null
                 route is Route.Dop -> Dsd.AsDop
-                else -> Dsd.ToPcm(pcmRate, input.dsdBoost)
+                else -> Dsd.ToPcm(pcmRate, input.dsdBoost, fellBack)
             },
             gain = gain,
             equalizer = equalizer,

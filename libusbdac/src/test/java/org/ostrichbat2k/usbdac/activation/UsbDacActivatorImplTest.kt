@@ -378,7 +378,7 @@ class UsbDacActivatorImplTest {
         val result = activator.activate(device)
 
         verify { UsbAudioController.getClusterChannelCount(any(), 9) }
-        assertEquals(2, capabilities.size) // published once before the patch, once after
+        assertEquals(3, capabilities.size) // descriptors, clock ranges, then the channel-count patch
         assertEquals(6, capabilities.last()?.topology?.channelCount)
         assertEquals(6, result?.session?.topology?.channelCount)
     }
@@ -404,7 +404,8 @@ class UsbDacActivatorImplTest {
         val result = activator.activate(device)
 
         assertEquals(2, result?.session?.topology?.channelCount)
-        assertEquals(1, capabilities.size) // the floor fix itself doesn't trigger another publish
+        // Descriptors, then clock ranges; the floor fix itself doesn't trigger another publish
+        assertEquals(2, capabilities.size)
     }
 
     @Test

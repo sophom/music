@@ -77,6 +77,7 @@ class PlaybackService : MediaSessionService() {
         // Direct USB DAC output (libusbdac): each stream goes to the DAC or on to the fallback as it can;
         // the track-start call still reaches the gain sink (UsbRoutingSink)
         val usb = (application as MusicApplication).usb
+        val outputs = (application as MusicApplication).outputs
         val routing = UsbRoutingSink(RoutingAudioSink(usb, gainSink), gainSink)
         val player = ExoPlayer.Builder(this, ReplayGainRenderersFactory(this, gainSink, routing))
             // DSD (DSF, DSDIFF) is converted to PCM by our own extractor, asked before Media3's
@@ -85,7 +86,12 @@ class PlaybackService : MediaSessionService() {
                     this,
                     DsdExtractorsFactory(
                         object : DsdPlayback {
-                            override fun pcmRate() = dsdPcmRate
+                            // The preferred rate, halved until the device playing takes one
+                            // (88.2 kHz to 44.1 kHz on a device without 88.2); the descriptors
+                            // when a direct session is up, else the system's formats
+                            override fun pcmRate(dsdRate: Int) = DsdToPcm.pcmRateFor(
+                                dsdRate, dsdPcmRate,
+                                OutputDevices.dsdSupportedRates(usb.capabilities.value, outputs.system.value, outputs.system.value.current?.key))
                             override fun pcmGainDb() = if (dsdBoost) 6f else 0f
                             // The DAC takes PCM only: while it plays, DSD stays converted (no DoP out)
                             override fun asDop(dsdRate: Int, channels: Int) =
@@ -201,7 +207,6 @@ class PlaybackService : MediaSessionService() {
                 if (route is UsbAudioManager.PlaybackRoute.Direct) bitPerfect.noteDirect(route.bitDepth, route.sampleRateHz)
             }
         }
-        val outputs = (application as MusicApplication).outputs
         scope.launch {
             outputs.devices.collect { state ->
                 val keys = state.bitPerfectKeys

@@ -130,12 +130,15 @@ class DsdToPcm(private val channels: Int, dsdRate: Int, val pcmRate: Int, gainDb
         /**
          * The PCM rate to convert a [dsdRate] stream to: [preferred] (88 200 or 176 400) moved to
          * the stream's family – 48 kHz based DSD gives 96 000 or 192 000 – and never above what
-         * one input byte per sample gives.
+         * one input byte per sample gives. With [supported], the device's rates: halved until one
+         * it takes (88.2 kHz to 44.1 kHz for a device without 88.2), floored at the family base.
+         * Null [supported] means unknown: the unrestricted rate, as before.
          */
-        fun pcmRateFor(dsdRate: Int, preferred: Int): Int {
+        fun pcmRateFor(dsdRate: Int, preferred: Int, supported: Set<Int>? = null): Int {
             val base = if (dsdRate % 44_100 == 0) 44_100 else 48_000
             var rate = base * (preferred / 44_100).coerceAtLeast(1)
             while (rate > 1 && (rate > dsdRate / 8 || dsdRate / 8 % rate != 0)) rate /= 2
+            if (supported != null) while (rate > base && rate !in supported) rate /= 2
             return rate
         }
 

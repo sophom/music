@@ -614,6 +614,7 @@
     <string name="label_dsd_as_dop">DoP で送信</string>
     <string name="label_dsd_to_pcm">PCM に変換: %1$s kHz</string>
     <string name="label_dsd_to_pcm_boost">PCM に変換: %1$s kHz、+6 dB</string>
+    <string name="label_dsd_to_pcm_fallback">PCM に変換: %1$s kHz（デバイスはより高いサンプリングレートに対応していません）</string>
     <string name="label_volume_system">システムの音量</string>
     <string name="label_volume_device">デバイス側で調整</string>
     <string name="label_kind_wired">有線</string>
@@ -621,6 +622,7 @@
     <string name="desc_path_mixer_plain">システムミキサー: 32 bit 浮動小数点、%1$s kHz</string>
     <string name="desc_path_dop">USB、DoP: %1$s（%2$s kHz）、%3$s</string>
     <string name="msg_why_not_bit_perfect">このデバイスはビットパーフェクト モードで %1$s、%2$s kHz に対応していないため、ファイルはシステムミキサーを経由して再生されます。</string>
+    <string name="msg_why_fallback_rate">このデバイスは %1$s kHz に対応していないため、ファイルは %2$s kHz に変換されます。ビットパーフェクトではありません。</string>
     <string name="msg_why_not_dop">DoP にはビットパーフェクト モードで %1$s kHz が必要ですが、このデバイスは対応していないため、DSD は PCM に変換されます。</string>
     <string name="msg_why_depth">このアプリのビットパーフェクト モードは 16 bit と 24 bit のファイルのみに対応しているため、このファイルはシステムミキサーを経由して再生されます。</string>
     <string name="msg_why_channels">このアプリのビットパーフェクト モードはモノラルとステレオのファイルのみに対応しているため、このファイルはシステムミキサーを経由して再生されます。</string>

@@ -35,6 +35,9 @@ enum class Refusal {
 
     /** More than two channels. */
     CHANNELS,
+
+    /** The device takes the stream halved (96 kHz to 48 kHz): played, but resampled, not bit-perfect. */
+    FALLBACK_RATE,
 }
 
 /**
@@ -63,6 +66,20 @@ object BitPerfect {
         return formats
             .filter { !it.float && it.bits in OUTPUT_BITS && it.channels == 2 && it.sampleRate == sampleRate && it.bits >= sourceBits }
             .minByOrNull { it.bits }
+    }
+
+    /**
+     * The format a stream goes out in when halved to a rate the device takes (96 kHz to 48 kHz,
+     * 192 kHz to 96 kHz), at the same depth: integer halving only, so the sink can resample by
+     * dropping with a filter rather than guessing. Null when no halved rate matches.
+     */
+    fun fallback(formats: List<OutputFormat>, sampleRate: Int, sourceBits: Int, channels: Int): OutputFormat? {
+        var rate = sampleRate
+        while (rate > 1 && rate % 2 == 0) {
+            rate /= 2
+            choose(formats, rate, sourceBits, channels)?.let { return it }
+        }
+        return null
     }
 
     /** The bytes [inputBytes] of float samples in [channels] channels become as stereo [bits]-bit integers. */
@@ -170,6 +187,10 @@ class BitPerfectController(context: Context) {
     @Volatile var pending: Choice? = null
         private set
 
+    /** The rate [pending] plays at when the stream was halved to it (96 kHz to 48 kHz); 0: not halved. */
+    @Volatile var fallbackRate: Int = 0
+        private set
+
     /** The device whose mixer we have set, to clear it again, and what it was set for. */
     @Volatile private var set: AudioDeviceInfo? = null
     @Volatile private var setKey: Any? = null
@@ -238,7 +259,20 @@ class BitPerfectController(context: Context) {
      */
     fun prepare(sampleRate: Int, sourceBits: Int, channels: Int): Boolean {
         val (choice, offered) = decide(sampleRate, sourceBits, channels)
+        fallbackRate = 0
         pending = choice
+        if (choice == null) {
+            // Halved to a rate the device takes (96 kHz to 48 kHz): the sink resamples, so it
+            // plays – but not bit-perfect, and the stream says so
+            val (halved, halvedFormats) = decideFallback(sampleRate, sourceBits, channels)
+            if (halved != null) {
+                fallbackRate = halved.attributes.format.sampleRate
+                pending = halved
+                refused = Stream(false, sourceBits, fallbackRate, Refusal.FALLBACK_RATE)
+                _stream.value = refused
+                return false
+            }
+        }
         // A FORMAT refusal needs formats actually advertised but none matching: with none advertised
         // (the DAC's interface is claimed, or HAL lists no bit-perfect mixer for it) the device may
         // still take the stream once HAL owns it again, so don't latch "isn't supported". DEPTH and
@@ -263,6 +297,17 @@ class BitPerfectController(context: Context) {
     }
 
     private fun choose(sampleRate: Int, sourceBits: Int, channels: Int): Choice? = decide(sampleRate, sourceBits, channels).first
+
+    /** The halved choice for a stream, and the formats the device advertised while deciding. */
+    private fun decideFallback(sampleRate: Int, sourceBits: Int, channels: Int): Pair<Choice?, List<OutputFormat>> {
+        val device = usbDevice() ?: return null to emptyList()
+        if (!chosen(device)) return null to emptyList()
+        val offered = audio.getSupportedMixerAttributes(device).filter { it.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT }
+        val formats = offered.map { OutputDevices.format(it.format) }
+        val halved = BitPerfect.fallback(formats, sampleRate, sourceBits, channels) ?: return null to formats
+        val attributes = offered.firstOrNull { OutputDevices.format(it.format) == halved } ?: return null to formats
+        return Choice(device, attributes, halved.bits, channels) to formats
+    }
 
     /** The choice for a stream, and the bit-perfect formats the device advertised while deciding. */
     private fun decide(sampleRate: Int, sourceBits: Int, channels: Int): Pair<Choice?, List<OutputFormat>> {
@@ -302,8 +347,13 @@ class BitPerfectController(context: Context) {
             set = choice.device
             setKey = choice.key
         }
-        _active.value = done
-        _stream.value = if (done) Stream(true, choice.bits, choice.attributes.format.sampleRate) else refused
+        // Halved to a rate the device takes: the mixer is set, but the samples were resampled
+        _active.value = done && fallbackRate == 0
+        _stream.value = when {
+            !done -> refused
+            fallbackRate != 0 -> Stream(false, choice.bits, choice.attributes.format.sampleRate, Refusal.FALLBACK_RATE)
+            else -> Stream(true, choice.bits, choice.attributes.format.sampleRate)
+        }
         return done
     }
 

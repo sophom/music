@@ -704,6 +704,7 @@
     <string name="label_dsd_as_dop">Wysyłane jako DoP</string>
     <string name="label_dsd_to_pcm">Konwertowane na PCM: %1$s kHz</string>
     <string name="label_dsd_to_pcm_boost">Konwertowane na PCM: %1$s kHz, +6 dB</string>
+    <string name="label_dsd_to_pcm_fallback">Konwertowane na PCM: %1$s kHz (urządzenie nie obsługuje wyższej częstotliwości próbkowania)</string>
     <string name="label_volume_system">Głośność systemowa</string>
     <string name="label_volume_device">Regulowana na urządzeniu</string>
     <string name="label_kind_wired">Przewodowo</string>
@@ -711,6 +712,7 @@
     <string name="desc_path_mixer_plain">Mikser systemowy: 32 bit float, %1$s kHz</string>
     <string name="desc_path_dop">USB, DoP: %1$s w %2$s kHz, %3$s</string>
     <string name="msg_why_not_bit_perfect">To urządzenie nie obsługuje formatu %1$s, %2$s kHz w trybie bit-perfect, więc plik jest odtwarzany przez mikser systemowy.</string>
+    <string name="msg_why_fallback_rate">To urządzenie nie obsługuje częstotliwości %1$s kHz, więc plik jest konwertowany na %2$s kHz — nie w trybie bit-perfect.</string>
     <string name="msg_why_not_dop">DoP wymaga częstotliwości %1$s kHz w trybie bit-perfect, której to urządzenie nie obsługuje, więc DSD jest konwertowane na PCM.</string>
     <string name="msg_why_depth">Tryb bit-perfect w aplikacji obejmuje tylko pliki 16- i 24-bitowe, więc ten plik jest odtwarzany przez mikser systemowy.</string>
     <string name="msg_why_channels">Tryb bit-perfect w aplikacji obejmuje tylko pliki mono i stereo, więc ten plik jest odtwarzany przez mikser systemowy.</string>

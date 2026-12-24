@@ -243,4 +243,11 @@ data class UsbDeviceCapabilities(
     val topology: UacPlaybackTopology,
     /** Every interface on the device's selected configuration, not just [topology]'s own. */
     val interfaces: List<UsbInterfaceInfo> = emptyList(),
+    /**
+     * UAC 2.0/3.0: the Clock Source's declared rate ranges, read once the session is up (empty
+     * for UAC 1.0, which declares rates per format, and when the read failed). Published with a
+     * second [UsbDeviceCapabilities] once known, so a host app can show what the device actually
+     * takes rather than only what its descriptors name.
+     */
+    val clockSupportedRates: List<Pair<Int, Int>> = emptyList(),
 )

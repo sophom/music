@@ -84,6 +84,24 @@ class SoundPathTest {
     }
 
     @Test
+    fun `halved to a rate the device takes is told as a fallback, not a refusal`() {
+        val path = SoundPath.of(pcm.copy(usbSwitchOn = true, stream = Stream(false, 24, 48_000, Refusal.FALLBACK_RATE)))
+        assertEquals(Route.Mixer(96_000), path.route)
+        assertEquals(Why.FallbackRate(96_000, 48_000), path.why)
+    }
+
+    @Test
+    fun `DSD converts at the highest rate the device takes`() {
+        val fallback = SoundPath.of(
+            pcm.copy(dsdRate = dsd64, sampleRate = dsd64, bits = null, dsdSupportedRates = setOf(32_000, 44_100, 48_000, 96_000)))
+        assertEquals(Route.Mixer(44_100), fallback.route)
+        assertEquals(Dsd.ToPcm(44_100, boost = true, fellBack = true), fallback.dsd)
+        val exact = SoundPath.of(
+            pcm.copy(dsdRate = dsd64, sampleRate = dsd64, bits = null, dsdSupportedRates = setOf(44_100, 88_200)))
+        assertEquals(Dsd.ToPcm(88_200, boost = true), exact.dsd)
+    }
+
+    @Test
     fun `multichannel DSD is told by its channels, not by the device`() {
         val path = SoundPath.of(pcm.copy(dsdRate = dsd64, sampleRate = dsd64, bits = null, channels = 6, usbSwitchOn = true, stream = Stream(false, 0, 88_200, Refusal.CHANNELS)))
         assertEquals(Why.Channels, path.why)

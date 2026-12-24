@@ -32,6 +32,18 @@ class BitPerfectTest {
         assertNull(BitPerfect.choose(listOf(OutputFormat(48_000, 32, true, 2), OutputFormat(48_000, 16, false, 1)), 48_000, 16, 2))
     }
 
+    @Test
+    fun `halved to a rate the device takes is the fallback`() {
+        assertEquals(OutputFormat(48_000, 24, false, 2), BitPerfect.fallback(device, 96_000, 24, 2))
+        assertEquals(OutputFormat(96_000, 24, false, 2), BitPerfect.fallback(device, 192_000, 24, 2))
+        assertEquals(OutputFormat(44_100, 16, false, 2), BitPerfect.fallback(device, 88_200, 16, 2))
+        // 44.1 kHz has no integer halving
+        assertNull(BitPerfect.fallback(device, 44_100, 16, 2))
+        // Halving into a shallower sample would lose bits
+        assertNull(BitPerfect.fallback(listOf(OutputFormat(48_000, 16, false, 2)), 96_000, 24, 2))
+        assertNull(BitPerfect.fallback(device, 96_000, 32, 2))
+    }
+
     private fun floats(vararg values: Float): ByteBuffer =
         ByteBuffer.allocate(values.size * 4).order(ByteOrder.nativeOrder()).also { b -> values.forEach(b::putFloat); b.flip() }
 

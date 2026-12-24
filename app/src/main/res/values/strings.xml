@@ -654,6 +654,7 @@
     <string name="label_dsd_as_dop">Sent as DoP</string>
     <string name="label_dsd_to_pcm">Converted to PCM: %1$s kHz</string>
     <string name="label_dsd_to_pcm_boost">Converted to PCM: %1$s kHz, +6 dB</string>
+    <string name="label_dsd_to_pcm_fallback">Converted to PCM: %1$s kHz (the device doesn’t take the higher rate)</string>
     <string name="label_volume_system">System volume</string>
     <string name="label_volume_device">Set on the device</string>
     <string name="label_kind_wired">Wired</string>
@@ -661,6 +662,7 @@
     <string name="desc_path_mixer_plain">System mixer: 32 bit float, %1$s kHz</string>
     <string name="desc_path_dop">USB, DoP: %1$s in %2$s kHz, %3$s</string>
     <string name="msg_why_not_bit_perfect">This device doesn’t support %1$s, %2$s kHz in bit-perfect mode, so the file plays through the system mixer.</string>
+    <string name="msg_why_fallback_rate">This device doesn’t take %1$s kHz, so the file is converted to %2$s kHz — not bit-perfect.</string>
     <string name="msg_why_not_dop">DoP needs %1$s kHz in bit-perfect mode, which this device doesn’t support, so DSD is converted to PCM.</string>
     <string name="msg_why_depth">Bit-perfect mode in Music covers 16- and 24-bit files only, so this file plays through the system mixer.</string>
     <string name="msg_why_channels">Bit-perfect mode in Music covers mono and stereo files only, so this file plays through the system mixer.</string>

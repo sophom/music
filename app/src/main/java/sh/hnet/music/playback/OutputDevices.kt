@@ -3,6 +3,7 @@ package sh.hnet.music.playback
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
+import org.ostrichbat2k.usbdac.protocol.UsbDeviceCapabilities
 
 /** One way a device's mixer can be set up, as the system reports it. [bits] 0: an encoding we don't name. */
 data class OutputFormat(val sampleRate: Int, val bits: Int, val float: Boolean, val channels: Int)
@@ -19,6 +20,36 @@ object OutputDevices {
 
     /** The first connected USB audio output. */
     fun usbDevice(audio: AudioManager): AudioDeviceInfo? = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type in USB_TYPES }
+
+    /**
+     * The rates one descriptor format takes: UAC 1.0 declares them on the format, UAC 2/3 on the
+     * clock source, whose discrete ranges (min == max) are the exact rates it supports. Empty
+     * when the device declared neither readably.
+     */
+    fun rates(capabilities: UsbDeviceCapabilities, format: org.ostrichbat2k.usbdac.protocol.UacStreamFormat): List<Int> =
+        format.sampleRates.ifEmpty {
+            capabilities.clockSupportedRates.mapNotNull { (min, max) -> min.takeIf { it == max } }
+        }
+
+    /** Every rate the device's descriptors report, whatever the sample size; null when none is known. */
+    fun supportedRates(capabilities: UsbDeviceCapabilities?): Set<Int>? =
+        capabilities?.topology?.formats?.flatMap { rates(capabilities, it) }?.toSet()?.takeIf { it.isNotEmpty() }
+
+    /** The descriptor formats as [OutputFormat]s, for the same grouping and showing as the HAL ones. */
+    fun formats(capabilities: UsbDeviceCapabilities): List<OutputFormat> {
+        val channels = capabilities.topology.channelCount.takeIf { it > 0 } ?: 2
+        return capabilities.topology.formats.flatMap { format ->
+            rates(capabilities, format).map { OutputFormat(it, format.bitResolution, false, channels) }
+        }.distinct()
+    }
+
+    /** The bit-perfect rates the system reports for [key] (HAL only); null when it reports none. */
+    fun supportedRates(snapshot: OutputSnapshot, key: String?): Set<Int>? =
+        key?.let { snapshot.bitPerfectFormats[it] }?.map { it.sampleRate }?.toSet()?.takeIf { it.isNotEmpty() }
+
+    /** The rates to pick a DSD conversion from: the descriptors when a direct session is up, else the system's. */
+    fun dsdSupportedRates(capabilities: UsbDeviceCapabilities?, snapshot: OutputSnapshot, key: String?): Set<Int>? =
+        supportedRates(capabilities) ?: supportedRates(snapshot, key)
 
     /** [format] as we compare and show it. */
     fun format(format: AudioFormat): OutputFormat {

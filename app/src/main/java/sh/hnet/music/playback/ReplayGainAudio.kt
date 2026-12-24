@@ -179,6 +179,13 @@ class ReplayGainSink(sink: AudioSink, private val bitPerfect: BitPerfectControll
     /** The stream goes out bit-perfect: nothing changes its samples. */
     private var exact = false
     private var sampleRate = 0
+    /** Halved to a rate the device takes (96 kHz to 48 kHz): resampled before the output. */
+    private var decimator: Decimator? = null
+    private var decimated: ByteBuffer = ByteBuffer.allocateDirect(0)
+    /** A decimated buffer the real sink hasn't taken whole yet. */
+    private var pendingDecimated: ByteBuffer? = null
+    private var pendingPt = C.TIME_UNSET
+    private var pendingCount = 0
 
     /**
      * Which track each stream is, by its offset: noted by a renderer as its decoder starts reading the stream, taken
@@ -226,10 +233,14 @@ class ReplayGainSink(sink: AudioSink, private val bitPerfect: BitPerfectControll
         if (encoding != C.ENCODING_INVALID) eq.configure(format.sampleRate, channels)
         // Decided here, per stream; the output is opened to match when this stream's first sample is due
         exact = bitPerfect?.prepare(format.sampleRate, exactBits(encoding), channels) == true
+        val target = if (exact) format.sampleRate else bitPerfect?.fallbackRate ?: 0
+        decimator = if (target > 0 && target != format.sampleRate && encoding != C.ENCODING_INVALID && format.sampleRate % target == 0)
+            Decimator(channels, format.sampleRate / target, format.sampleRate) else null
         if (encoding == C.ENCODING_INVALID) {
             super.configure(audioSinkConfig)
         } else {
-            val asFloat = format.buildUpon().setPcmEncoding(C.ENCODING_PCM_FLOAT).build()
+            val asFloat = format.buildUpon().setPcmEncoding(C.ENCODING_PCM_FLOAT)
+                .setSampleRate(if (decimator != null) target else format.sampleRate).build()
             super.configure(
                 AudioSink.AudioSinkConfig.Builder(asFloat)
                     .setOutputChannelMapping(audioSinkConfig.outputChannelMapping)
@@ -242,6 +253,7 @@ class ReplayGainSink(sink: AudioSink, private val bitPerfect: BitPerfectControll
     }
 
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
+        if (decimator != null) return handleDecimated(buffer, presentationTimeUs, encodedAccessUnitCount)
         if (encoding == C.ENCODING_INVALID) return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
         eq.set(if (exact) null else equalizer)
         val applied = if (exact) 1f else gain
@@ -267,6 +279,41 @@ class ReplayGainSink(sink: AudioSink, private val bitPerfect: BitPerfectControll
         buffer.position(sourceStart + converted.position() / 4 * inBytes)
         if (done) clearPending()
         return done
+    }
+
+    /** Halved to a rate the device takes: converted, then decimated whole buffers at a time. */
+    private fun handleDecimated(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
+        val pending = pendingDecimated
+        if (pending != null) {
+            if (!super.handleBuffer(pending, pendingPt, pendingCount)) return false
+            pendingDecimated = null
+        }
+        val sink = decimator ?: return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+        val inBytes = bytesPerSample(encoding)
+        val applied = if (exact) 1f else gain
+        source = buffer
+        sourceTimeUs = presentationTimeUs
+        sourceStart = buffer.position()
+        convert(buffer, inBytes, applied)
+        val inputFrames = converted.remaining() / 4 / channels
+        val capacity = sink.maxOutputFrames(inputFrames) * channels * 4
+        if (decimated.capacity() < capacity) decimated = ByteBuffer.allocateDirect(capacity).order(ByteOrder.nativeOrder())
+        decimated.clear()
+        sink.decimate(converted, decimated)
+        decimated.flip()
+        if (!decimated.hasRemaining()) {
+            // Still filling the filter window: the input is taken, nothing goes out yet
+            clearPending()
+            return true
+        }
+        if (!super.handleBuffer(decimated, presentationTimeUs, encodedAccessUnitCount)) {
+            pendingDecimated = decimated
+            pendingPt = presentationTimeUs
+            pendingCount = encodedAccessUnitCount
+            return false
+        }
+        clearPending()
+        return true
     }
 
     private fun convert(input: ByteBuffer, inBytes: Int, g: Float) {
@@ -305,17 +352,20 @@ class ReplayGainSink(sink: AudioSink, private val bitPerfect: BitPerfectControll
         passing = false
         source = null
         sourceTimeUs = C.TIME_UNSET
+        pendingDecimated = null
         converted.clear().limit(0)
     }
 
     override fun flush() {
         clearPending()
+        decimator?.reset()
         eq.reset()
         super.flush()
     }
 
     override fun reset() {
         clearPending()
+        decimator?.reset()
         super.reset()
     }
 

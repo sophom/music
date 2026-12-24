@@ -674,6 +674,7 @@
     <string name="label_dsd_as_dop">Enviado como DoP</string>
     <string name="label_dsd_to_pcm">Convertido a PCM: %1$s kHz</string>
     <string name="label_dsd_to_pcm_boost">Convertido a PCM: %1$s kHz, +6 dB</string>
+    <string name="label_dsd_to_pcm_fallback">Convertido a PCM: %1$s kHz (el dispositivo no admite la frecuencia de muestreo superior)</string>
     <string name="label_volume_system">Volumen del sistema</string>
     <string name="label_volume_device">Se ajusta en el dispositivo</string>
     <string name="label_kind_wired">Con cable</string>
@@ -681,6 +682,7 @@
     <string name="desc_path_mixer_plain">Mezclador del sistema: 32 bits de coma flotante, %1$s kHz</string>
     <string name="desc_path_dop">USB, DoP: %1$s en %2$s kHz, %3$s</string>
     <string name="msg_why_not_bit_perfect">Este dispositivo no admite %1$s, %2$s kHz en modo bit-perfect, así que el archivo se reproduce a través del mezclador del sistema.</string>
+    <string name="msg_why_fallback_rate">Este dispositivo no admite %1$s kHz, así que el archivo se convierte a %2$s kHz: no es bit-perfect.</string>
     <string name="msg_why_not_dop">DoP necesita %1$s kHz en modo bit-perfect, algo que este dispositivo no admite, así que el DSD se convierte a PCM.</string>
     <string name="msg_why_depth">En Música, el modo bit-perfect solo abarca archivos de 16 y 24 bits, así que este archivo se reproduce a través del mezclador del sistema.</string>
     <string name="msg_why_channels">En Música, el modo bit-perfect solo abarca archivos mono y estéreo, así que este archivo se reproduce a través del mezclador del sistema.</string>
