@@ -79,7 +79,10 @@ internal class UsbDacDescriptorCacheImpl(context: Context) : UsbDacDescriptorCac
         val formats = dao.getFormats(key)
         if (formats.isEmpty()) return null
         return CachedUsbDacDescriptor(
-            topology = cachedTopology.toDomain(formats.map { it.toDomain() }),
+            topology =
+                cachedTopology.toDomain(
+                    formats.map { it.toDomain() },
+                    dao.getNonPcmFormats(key).map { it.toDomain() }),
             clockSupportedRates = cachedTopology.clockSupportedRatesEncoded.decodeRanges())
     }
 
@@ -116,6 +119,7 @@ internal class UsbDacDescriptorCacheImpl(context: Context) : UsbDacDescriptorCac
                     clockSelectorPin = topology.clockSelectorPin,
                 ),
                 topology.formats.map { it.toEntity(key) },
+                topology.nonPcmFormats.map { it.toEntity(key) },
             )
     }
 
@@ -138,7 +142,25 @@ private fun String.decodeRanges(): List<Pair<Int, Int>> =
 
 private fun String.decodeInts(): List<Int> = if (isEmpty()) emptyList() else split(",").map { it.toInt() }
 
-private fun CachedUacTopology.toDomain(formats: List<UacStreamFormat>) =
+private fun CachedUacNonPcmFormat.toDomain() =
+    org.ostrichbat2k.usbdac.protocol.UacNonPcmFormat(
+        alternateSetting = alternateSetting,
+        endpointAddress = endpointAddress,
+        maxPacketSize = maxPacketSize,
+        isRawData = isRawData)
+
+private fun org.ostrichbat2k.usbdac.protocol.UacNonPcmFormat.toEntity(deviceKey: String) =
+    CachedUacNonPcmFormat(
+        deviceKey = deviceKey,
+        alternateSetting = alternateSetting,
+        endpointAddress = endpointAddress,
+        maxPacketSize = maxPacketSize,
+        isRawData = isRawData)
+
+private fun CachedUacTopology.toDomain(
+    formats: List<UacStreamFormat>,
+    nonPcmFormats: List<org.ostrichbat2k.usbdac.protocol.UacNonPcmFormat> = emptyList(),
+) =
     UacPlaybackTopology(
         configurationValue = configurationValue,
         controlInterfaceNumber = controlInterfaceNumber,
@@ -153,6 +175,7 @@ private fun CachedUacTopology.toDomain(formats: List<UacStreamFormat>) =
         powerDomainD2RecoveryUs = powerDomainD2RecoveryUs,
         channelCount = channelCount,
         formats = formats,
+        nonPcmFormats = nonPcmFormats,
         clockFrequencyWritable = clockFrequencyWritable,
         clockValidityReadable = clockValidityReadable,
         clockSelectorId = clockSelectorId,
@@ -249,6 +272,15 @@ internal data class CachedUacFormat(
     val hasSamplingFrequencyControl: Boolean = true,
 )
 
+@Entity(tableName = "usb_dac_non_pcm_format", primaryKeys = ["deviceKey", "alternateSetting"])
+internal data class CachedUacNonPcmFormat(
+    val deviceKey: String,
+    val alternateSetting: Int,
+    val endpointAddress: Int,
+    val maxPacketSize: Int,
+    val isRawData: Boolean,
+)
+
 @Dao
 internal interface DescriptorCacheDao {
     @Query("SELECT * FROM usb_dac_topology WHERE deviceKey = :deviceKey")
@@ -257,29 +289,46 @@ internal interface DescriptorCacheDao {
     @Query("SELECT * FROM usb_dac_format WHERE deviceKey = :deviceKey")
     fun getFormats(deviceKey: String): List<CachedUacFormat>
 
+    @Query("SELECT * FROM usb_dac_non_pcm_format WHERE deviceKey = :deviceKey")
+    fun getNonPcmFormats(deviceKey: String): List<CachedUacNonPcmFormat>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE) fun insertTopology(topology: CachedUacTopology)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) fun insertFormats(formats: List<CachedUacFormat>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE) fun insertNonPcmFormats(formats: List<CachedUacNonPcmFormat>)
+
     @Query("DELETE FROM usb_dac_format WHERE deviceKey = :deviceKey") fun deleteFormats(deviceKey: String)
+
+    @Query("DELETE FROM usb_dac_non_pcm_format WHERE deviceKey = :deviceKey") fun deleteNonPcmFormats(deviceKey: String)
 
     /** Replaces both a device's topology row and its whole set of format rows atomically. */
     @Transaction
-    fun replace(topology: CachedUacTopology, formats: List<CachedUacFormat>) {
+    fun replace(
+        topology: CachedUacTopology,
+        formats: List<CachedUacFormat>,
+        nonPcmFormats: List<CachedUacNonPcmFormat>,
+    ) {
         deleteFormats(topology.deviceKey)
+        deleteNonPcmFormats(topology.deviceKey)
         insertTopology(topology)
         insertFormats(formats)
+        insertNonPcmFormats(nonPcmFormats)
     }
 }
 
 // Bumped to 2 for #61's new CachedUacFormat.bInterval column, then to 3 for #25's isAsync ->
 // syncType rename plus the three new feedbackEndpoint* columns, then to 4 for #128's
 // hasSamplingFrequencyControl column, then to 5 for #131's two
-// clock-control columns, then to 6 for #129's two clock-selector columns -- fallbackToDestructiveMigration
-// above means this just wipes and recreates the cache on next open rather than needing an
-// explicit Migration, acceptable for a pure performance cache (see this class's own doc comment
-// on why a stale/missing entry is a one-tap-equivalent cost, not a correctness risk).
-@Database(entities = [CachedUacTopology::class, CachedUacFormat::class], version = 6, exportSchema = false)
+// clock-control columns, then to 6 for #129's two clock-selector columns, then to 7 for the
+// usb_dac_non_pcm_format table -- fallbackToDestructiveMigration above means this just wipes and
+// recreates the cache on next open rather than needing an explicit Migration, acceptable for a
+// pure performance cache (see this class's own doc comment on why a stale/missing entry is a
+// one-tap-equivalent cost, not a correctness risk).
+@Database(
+    entities = [CachedUacTopology::class, CachedUacFormat::class, CachedUacNonPcmFormat::class],
+    version = 7,
+    exportSchema = false)
 internal abstract class DescriptorCacheDatabase : RoomDatabase() {
     abstract fun dao(): DescriptorCacheDao
 }
