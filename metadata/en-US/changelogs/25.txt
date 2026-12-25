@@ -1,0 +1,4 @@
+v0.3.8.3
+
+Fixes:
+- USB DAC volume on devices reporting a very wide range (such as the XMOS HIFI DSD) no longer collapses to inaudible: the safety cap now applies within the media volume curve's -58 to 0 dB window instead of the device's full reported range

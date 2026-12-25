@@ -607,11 +607,17 @@ class UsbAudioOutput(
             // Capped against UsbDacPreferences.maxVolumePercent either way -- not just the
             // midpoint-default branch -- so a persisted volumeDb from before the cap existed (or
             // from before it was lowered) can't bypass it on the very next relock/reactivation.
+            // Floored at the curve floor too: a persisted value clamped down by the old
+            // percent-of-wide-range cap (e.g. -19508 on a -127 dB device) sits below the cap
+            // but is inaudible -- raising it here self-heals it; the next volume-key press
+            // overwrites it with a proper curve value.
             val target =
                 UsbAudioController.capToMaxPercent(
                     usbSettings.volumeDb ?: UsbAudioController.defaultVolumeTarget(range),
                     range,
                     usbSettings.maxVolumePercent)
+                    .coerceAtLeast(
+                        maxOf(range?.first ?: Int.MIN_VALUE, UsbAudioController.CURVE_FLOOR_DB * 256))
             L.i("UsbAudioOutput: post-clock-change channel $channel volume=$volume target=$target")
             if (volume == null || volume != target) {
                 UsbAudioController.setVolume(session, value = target, channel = channel)

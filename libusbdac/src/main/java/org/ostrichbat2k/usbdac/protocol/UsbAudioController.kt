@@ -116,6 +116,10 @@ internal object UsbAudioController {
     private const val UAC3_CS_REQ_HIGH_CAPABILITY_DESCRIPTOR = 0x06
     private const val FU_MUTE_CONTROL = 0x01
     private const val FU_VOLUME_CONTROL = 0x02
+
+    // The quietest point of the AOSP DEFAULT_MEDIA_VOLUME_CURVE (see UsbVolumeControllerImpl):
+    // no write path ever asks below this, so a volume cap only needs to bind inside it.
+    internal const val CURVE_FLOOR_DB = -58
     private const val AC_POWER_DOMAIN_CONTROL = 0x02
 
     /**
@@ -751,19 +755,26 @@ internal object UsbAudioController {
      * DAC doesn't jump straight to its loudest setting. Falls back to 0 (unity, the prior
      * default) if [range] couldn't be read.
      */
-    fun defaultVolumeTarget(range: Pair<Int, Int>?): Int = range?.let { (it.first + it.second) / 2 } ?: 0
+    fun defaultVolumeTarget(range: Pair<Int, Int>?): Int =
+        if (range == null) 0 else ((range.first + range.second) / 2).coerceAtLeast(CURVE_FLOOR_DB * 256)
 
     /**
-     * Caps [value] so it can never request more gain than [maxPercent]% of [range] allows -- the
-     * single enforcement point behind [UsbDacPreferences.maxVolumePercent][
-     * org.ostrichbat2k.usbdac.UsbDacPreferences.maxVolumePercent]. Same min..max-relative percent
-     * scheme as [defaultVolumeTarget] (0% = [range]'s quietest, 100% = its loudest), and the same
-     * "can't clamp against a range we don't have" fallback: a null [range] returns [value]
+     * Caps [value] so it can never request more gain than [maxPercent]% allows -- the single
+     * enforcement point behind [UsbDacPreferences.maxVolumePercent][
+     * org.ostrichbat2k.usbdac.UsbDacPreferences.maxVolumePercent]. A null [range] returns [value]
      * unchanged, since this only ever runs once the range has actually been read back.
+     *
+     * The percent is taken within the window the AOSP media volume curve can ever produce
+     * (-58 dB to 0 dB), not within [range] itself: many devices report a far wider range (the
+     * XMOS HIFI DSD declares -32512..0, i.e. -127 dB), and 40% of *that* is -76 dB -- below the
+     * curve's quietest point, so every volume write collapsed to inaudible and the mirrored
+     * STREAM_MUSIC index snapped back down. Narrower ranges are used as-is, so devices whose
+     * whole range sits inside the curve window keep the old percent-of-range behaviour.
      */
     fun capToMaxPercent(value: Int, range: Pair<Int, Int>?, maxPercent: Int): Int {
         val r = range ?: return value
-        val cap = r.first + (r.second - r.first) * maxPercent.coerceIn(0, 100) / 100
+        val floor = maxOf(r.first, CURVE_FLOOR_DB * 256)
+        val cap = floor + (r.second - floor) * maxPercent.coerceIn(0, 100) / 100
         return value.coerceAtMost(cap)
     }
 

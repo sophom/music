@@ -104,4 +104,25 @@ class UsbAudioControllerTest {
     fun `defaultVolumeTarget is zero when the device never reported a range`() {
         assertEquals(0, UsbAudioController.defaultVolumeTarget(null))
     }
+
+    @Test
+    fun `capToMaxPercent binds within the media curve window, not a wide reported range`() {
+        // XMOS HIFI DSD: range -32512..0 (-127 dB). The old percent-of-range cap put 40% at
+        // -19508 (-76 dB), below the curve's -58 dB floor; now it is 40% of -58..0 dB.
+        val cap = UsbAudioController.capToMaxPercent(0, -32512 to 0, 40)
+        assertEquals(-58 * 256 + (58 * 256 * 40) / 100, cap)
+        assertEquals(0, UsbAudioController.capToMaxPercent(0, -32512 to 0, 100))
+        assertEquals(-58 * 256, UsbAudioController.capToMaxPercent(0, -32512 to 0, 0))
+    }
+
+    @Test
+    fun `capToMaxPercent keeps percent-of-range behaviour for a narrow range`() {
+        assertEquals(-615, UsbAudioController.capToMaxPercent(0, -1024 to 0, 40))
+        assertEquals(-700, UsbAudioController.capToMaxPercent(-700, -1024 to 0, 40))
+    }
+
+    @Test
+    fun `capToMaxPercent passes the value through without a range`() {
+        assertEquals(-1234, UsbAudioController.capToMaxPercent(-1234, null, 40))
+    }
 }
