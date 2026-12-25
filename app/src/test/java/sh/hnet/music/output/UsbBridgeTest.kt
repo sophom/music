@@ -25,6 +25,11 @@ class UsbBridgeTest {
     }
 
     @Test
+    fun maxVolumePercentDefaultsWithoutPreferences() {
+        assertEquals(UsbDacPreferences.DEFAULT_MAX_VOLUME_PERCENT, bridge.maxVolumePercent)
+    }
+
+    @Test
     fun connectedAndRememberedBitPerfectTurnsOn() {
         bridge.registerListener(listener)
         system.value = OutputSnapshot(connected = listOf(cobalt))

@@ -16,6 +16,7 @@ import sh.hnet.music.library.GenreSort
 import sh.hnet.music.library.PlaylistFormat
 import sh.hnet.music.library.PlaylistSort
 import sh.hnet.music.library.TrackSort
+import org.ostrichbat2k.usbdac.UsbDacPreferences
 import sh.hnet.music.playback.GainSettings
 import sh.hnet.music.playback.ReplayGainMode
 import sh.hnet.music.ui.library.LibraryView
@@ -259,5 +260,20 @@ class Preferences(private val context: Context) {
 
     suspend fun setUsbVolumeDb(db: Int?) = context.settings.edit { prefs ->
         if (db == null) prefs.remove(usbVolumeDbKey) else prefs[usbVolumeDbKey] = db
+    }
+
+    private val usbMaxVolumePercentKey = intPreferencesKey("usb_max_volume_percent")
+
+    /**
+     * The highest volume a USB DAC's own control can be set to, as a percent of the media
+     * volume curve's range. Conservative by default (libusbdac's safety cap); raising it lets
+     * the hardware volume go higher on the next volume change.
+     */
+    val usbMaxVolumePercent: Flow<Int> = context.settings.data.map { prefs ->
+        prefs[usbMaxVolumePercentKey]?.coerceIn(1, 100) ?: UsbDacPreferences.DEFAULT_MAX_VOLUME_PERCENT
+    }
+
+    suspend fun setUsbMaxVolumePercent(percent: Int) = context.settings.edit {
+        it[usbMaxVolumePercentKey] = percent.coerceIn(1, 100)
     }
 }

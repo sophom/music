@@ -3,6 +3,8 @@
 package sh.hnet.music.ui.settings
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -12,9 +14,12 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -35,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.text.htmlEncode
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.text.DecimalFormatSymbols
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import sh.hnet.music.MusicApplication
@@ -224,9 +231,11 @@ fun DeviceScreen(
     topInsets: Boolean = true,
 ) {
     val (view, app) = rememberOutputsView()
+    val scope = rememberCoroutineScope()
     val devices by app.outputs.devices.collectAsStateWithLifecycle()
     val system by app.outputs.system.collectAsStateWithLifecycle()
     val capabilities by app.usb.capabilities.collectAsStateWithLifecycle()
+    val maxVolumePercent by app.preferences.usbMaxVolumePercent.collectAsStateWithLifecycle(40)
     // The output in use has a page before music first plays on it; a forgotten device's page is on its way out
     var forgetting by remember { mutableStateOf(false) }
     val device = devices.byKey(key) ?: view.current?.takeIf { it.key == key }?.let { devices.deviceFor(it) }
@@ -263,6 +272,9 @@ fun DeviceScreen(
                     ) {
                         Text(stringResource(R.string.label_bit_perfect_output))
                     }
+                }
+                row { shapes ->
+                    MaxVolumeRow(shapes, maxVolumePercent) { percent -> scope.launch { app.preferences.setUsbMaxVolumePercent(percent) } }
                 }
             }
             SettingsDescription(stringResource(R.string.msg_bit_perfect_device))
@@ -357,6 +369,32 @@ fun DeviceScreen(
                     }
                 },
                 modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
+}
+
+/** The highest volume the DAC can be set to: a percent of the media volume curve's range. */
+@Composable
+private fun MaxVolumeRow(shapes: ListItemShapes, saved: Int, onChange: (Int) -> Unit) {
+    val slider = remember(saved) { SliderState(value = saved.toFloat(), steps = 99, trackRange = 1f..100f) }
+    val value = slider.value.roundToInt()
+    Surface(shape = shapes.shape, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.label_usb_max_volume), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.desc_usb_max_volume), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(
+                    stringResource(R.string.desc_volume_percent, value),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                )
+            }
+            Slider(
+                state = slider,
+                onValueChange = { slider.value = it.roundToInt().toFloat() },
+                onValueChangeFinished = { onChange(slider.value.roundToInt()) },
             )
         }
     }

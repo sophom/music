@@ -1,0 +1,4 @@
+v0.3.8.4
+
+Fixes:
+- USB DAC maximum volume is now a setting on the device page (default 40%), so the hardware volume can be raised above the previous fixed cap instead of snapping back

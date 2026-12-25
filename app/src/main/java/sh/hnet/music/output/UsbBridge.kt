@@ -34,12 +34,17 @@ class UsbBridge(
 
     @Volatile private var volumeDbExplicitlySet = false
 
+    @Volatile private var maxVolumePercentValue = UsbDacPreferences.DEFAULT_MAX_VOLUME_PERCENT
+
     init {
         scope.launch { devices.collect { changed() } }
         scope.launch { system.collect { changed() } }
         scope.launch {
             val loaded = preferences?.getUsbVolumeDb()
             if (!volumeDbExplicitlySet) persistedVolumeDb = loaded
+        }
+        scope.launch {
+            preferences?.usbMaxVolumePercent?.collect { maxVolumePercentValue = it }
         }
     }
 
@@ -67,7 +72,7 @@ class UsbBridge(
         }
     override val abxTestMode: Boolean get() = false
     override val volumeStepPercent: Int get() = UsbDacPreferences.MAX_VOLUME_STEP_PERCENT
-    override val maxVolumePercent: Int get() = UsbDacPreferences.DEFAULT_MAX_VOLUME_PERCENT
+    override val maxVolumePercent: Int get() = maxVolumePercentValue
     override val manualReleaseControl: Boolean get() = false
 
     override fun registerListener(listener: Listener) { listeners.add(listener) }

@@ -634,6 +634,8 @@
         <item quantity="other">%d bit</item>
     </plurals>
     <string name="label_bit_perfect_output">Bit-perfect output</string>
+    <string name="label_usb_max_volume">Maximum volume</string>
+    <string name="desc_usb_max_volume">The highest volume this DAC can be set to. Changes apply to the next volume change.</string>
     <string name="desc_bit_perfect_on">Bit-perfect on</string>
     <string name="label_bit_perfect">Bit-perfect</string>
     <string name="content_description_output">Output: %1$s</string>
